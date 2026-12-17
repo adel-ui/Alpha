@@ -6,3 +6,4 @@ dist/
 *.user
 TestResults/
 alpha.json
+Alpha logs/

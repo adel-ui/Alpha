@@ -158,6 +158,19 @@ public class AlphaEngineTests
     }
 
     [Fact]
+    public void Miss_records_how_close_the_cursor_got_and_press_records_distance()
+    {
+        // Note 0 : curseur posé à 5 px du centre → clic. Note 1 : curseur reste à 30 px (rayon 20) → raté.
+        var notes = new[] { new HitCircle(200, 100, 100, 20), new HitCircle(400, 300, 100, 20) };
+        var (engine, _) = Run(notes, t => t < 300 ? (105, 100) : (330, 100), 600);
+
+        Assert.Equal(5, Assert.Single(engine.Presses).DistancePx, 6);
+        var miss = Assert.Single(engine.Misses);
+        Assert.Equal(1, miss.NoteIndex);
+        Assert.Equal(30, miss.ClosestDistancePx, 6);
+    }
+
+    [Fact]
     public void Notes_must_be_sorted_by_time()
     {
         var notes = new[] { new HitCircle(300, 0, 0, 10), new HitCircle(100, 0, 0, 10) };

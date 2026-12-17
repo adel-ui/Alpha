@@ -23,8 +23,17 @@ public enum ActionKind
     Release,
 }
 
-/// <summary>Un clic décidé par le moteur. OffsetMs = instant du clic - instant cible (0 = parfait).</summary>
-public readonly record struct PressRecord(int NoteIndex, double PressTimeMs, double OffsetMs);
+/// <summary>
+/// Un clic décidé par le moteur. OffsetMs = instant du clic - instant cible (0 = parfait).
+/// DistancePx = distance entre le curseur et le centre de l'objet au moment du clic.
+/// </summary>
+public readonly record struct PressRecord(int NoteIndex, double PressTimeMs, double OffsetMs, double DistancePx = 0);
+
+/// <summary>
+/// Un objet raté. ClosestDistancePx = distance minimale atteinte par le curseur pendant la fenêtre
+/// de frappe (infini si le moteur n'a jamais pu le viser, par exemple bouton encore tenu).
+/// </summary>
+public readonly record struct MissRecord(int NoteIndex, double TimeMs, double ClosestDistancePx);
 
 /// <summary>
 /// Réglages (fichier alpha.json à côté de l'exe).
