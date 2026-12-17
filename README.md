@@ -4,11 +4,28 @@ Assistant de frappe pour osu! lazer (Windows) : tu bouges la souris sur les cerc
 
 ## Fonctionnement
 
+### Mode automatique (avec [tosu](https://github.com/tosuapp/tosu))
+
+Si tosu tourne (il lit l'état d'osu! lazer et le publie en local sur `127.0.0.1:24050`), Alpha passe tout seul
+en mode automatique :
+
+1. il attend qu'une partie commence et charge la map en cours, mods compris (HR, EZ, vitesse) ;
+2. il suit le temps exact de la partie lu dans le jeu : pas de frappe de calage, pause, relance et
+   passage de l'intro gérés ;
+3. il corrige sa latence d'après les écarts mesurés par osu! ; la correction (`ClockOffsetMs`) est gardée
+   dans `alpha.json` pour les parties suivantes.
+
+En jeu : F8 = couper / remettre Alpha, Page préc. / Page suiv. = cliquer plus tôt / plus tard.
+
+### Mode manuel (sans tosu)
+
 1. Alpha lit la dernière map jouée dans la base de lazer (`%AppData%\osu`, ou le dossier de `storage.ini`).
-2. Tu appuies sur Entrée pour l'armer, tu lances la map et tu frappes toi-même le premier objet :
-   Alpha cale son horloge sur cette frappe.
-3. Ensuite il frappe chaque objet quand ton curseur est dessus : cercles, sliders tenus jusqu'au bout,
-   spinners tenus pendant toute leur durée.
+2. Tu appuies sur Entrée pour l'armer, tu lances la map et tu frappes toi-même le premier objet
+   (curseur dans le cercle) : Alpha cale son horloge sur cette frappe. Tant qu'Alpha n'a rien cliqué,
+   une nouvelle frappe sur le premier objet refait le calage.
+
+Dans les deux modes, Alpha frappe chaque objet quand ton curseur est dessus : cercles, sliders tenus
+jusqu'au bout, spinners tenus pendant toute leur durée.
 
 Les positions suivent la fenêtre d'osu! (taille, position, échelle Windows). Les clics ne partent que si osu! est au premier plan.
 
@@ -23,7 +40,7 @@ Alpha.Cli.exe --simulation    vérifie la map avec un curseur parfait simulé
 Alpha.Cli.exe --help          toutes les options
 ```
 
-Pendant la partie : Page préc. = cliquer plus tôt, Page suiv. = plus tard, Échap = stop.
+Mode manuel, pendant la partie : Page préc. = cliquer plus tôt, Page suiv. = plus tard, Échap = stop.
 
 Réglages fins dans `alpha.json` à côté de l'exe (fenêtre de frappe, durée d'appui, décalage du playfield...).
 

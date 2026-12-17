@@ -39,5 +39,9 @@ public static class SettingsLoader
             throw new InvalidDataException("SyncRadiusFactor doit être strictement positif.");
         if (s.OffsetStepMs <= 0)
             throw new InvalidDataException("OffsetStepMs doit être strictement positif.");
+        if (string.IsNullOrWhiteSpace(s.TosuAddress))
+            throw new InvalidDataException("TosuAddress ne peut pas être vide (par défaut 127.0.0.1:24050).");
+        if (Math.Abs(s.ClockOffsetMs) > 200)
+            throw new InvalidDataException("ClockOffsetMs doit rester entre -200 et 200.");
     }
 }

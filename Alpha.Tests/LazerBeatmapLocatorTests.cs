@@ -51,4 +51,16 @@ public class LazerBeatmapLocatorTests
         var map = BeatmapParser.ParseFile(path!);
         Assert.True(map.HitObjects.Count > 0);
     }
+
+    [Fact]
+    public void Finds_a_beatmap_by_md5_in_real_lazer_install_when_present()
+    {
+        var dataDir = LazerBeatmapLocator.ResolveDataDir(LazerBeatmapLocator.DefaultDataDir);
+        var path = LazerBeatmapLocator.FindLastPlayedOsuFile(dataDir);
+        if (path is null) return; // pas de lazer (ou rien joué) sur cette machine
+
+        var md5 = TosuClient.Md5(File.ReadAllBytes(path));
+        Assert.Equal(path, LazerBeatmapLocator.FindOsuFileByMd5(dataDir, md5));
+        Assert.Null(LazerBeatmapLocator.FindOsuFileByMd5(dataDir, new string('0', 32)));
+    }
 }

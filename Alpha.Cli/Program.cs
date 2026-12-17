@@ -34,13 +34,14 @@ static int Run(string[] args)
         return 0;
     }
 
-    var settings = LoadSettings();
+    var settingsPath = Path.Combine(AppContext.BaseDirectory, "alpha.json");
+    var settings = LoadSettings(settingsPath);
 
     if (!o.Offline)
     {
         if (!OperatingSystem.IsWindows())
             throw new InvalidOperationException("Le mode live ne marche que sous Windows.");
-        return LiveSession.Run(o, settings);
+        return LiveSession.Run(o, settings, settingsPath);
     }
 
     var loaded = LazerSession.LoadLastPlayed(o.DataDir, o.Mods);
@@ -58,9 +59,8 @@ static int Run(string[] args)
 }
 
 /// <summary>alpha.json à côté de l'exe ; créé avec les valeurs par défaut s'il manque.</summary>
-static AlphaSettings LoadSettings()
+static AlphaSettings LoadSettings(string path)
 {
-    var path = Path.Combine(AppContext.BaseDirectory, "alpha.json");
     if (File.Exists(path)) return SettingsLoader.Load(path);
 
     var defaults = new AlphaSettings();

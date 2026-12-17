@@ -171,6 +171,19 @@ public class AlphaEngineTests
     }
 
     [Fact]
+    public void Sync_rejects_a_tap_outside_the_first_circle_by_default()
+    {
+        // Cas réel (log 23:53:56) : frappe à dx=-67 dy=+128 d'un cercle de rayon 102, acceptée à tort.
+        var first = new HitCircle(3664, 958, 540, 102);
+        var factor = new AlphaSettings().SyncRadiusFactor;
+
+        Assert.Null(FirstHitSync.TryAlign(first, new CursorSample(6339, 891, 668), factor));
+        var ok = FirstHitSync.TryAlign(first, new CursorSample(8807, 953, 553), factor);
+        Assert.NotNull(ok);
+        Assert.Equal(-5143, ok.Value.OffsetMs, 6);
+    }
+
+    [Fact]
     public void Notes_must_be_sorted_by_time()
     {
         var notes = new[] { new HitCircle(300, 0, 0, 10), new HitCircle(100, 0, 0, 10) };

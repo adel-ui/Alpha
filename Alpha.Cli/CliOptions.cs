@@ -9,7 +9,8 @@ sealed record CliOptions(bool Offline, string? Replay, char? Key, GameMods Mods,
 
         Sans option : mode live (vraie souris, clic gauche).
           --key Z         joue avec une touche du clavier (lettre ou chiffre) au lieu du clic
-          --mods HR,DT    mods de la partie (HR, EZ, DT, NC, HT, DC ; HD, FL... acceptés sans effet)
+          --mods HR,DT    mods de la partie, mode manuel (HR, EZ, DT, NC, HT, DC ; HD, FL... sans effet)
+                          en mode automatique (tosu), les mods sont lus dans le jeu
           --rate 1.3      vitesse exacte si elle n'est pas 1.5 / 0.75 (DT réglé dans lazer)
           --data DOSSIER  dossier de données de lazer (par défaut %AppData%\osu)
           --simulation    pas de vraie souris : curseur parfait simulé, pour vérifier la map

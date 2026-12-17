@@ -40,13 +40,23 @@ public readonly record struct MissRecord(int NoteIndex, double TimeMs, double Cl
 /// MaxEarlyMs / MaxLateMs : bornes de la fenêtre de frappe.
 /// HoldMs : durée minimale d'un appui.
 /// PlayfieldShiftOsuPx : décalage vertical du playfield de lazer (8 px osu!, comme stable).
-/// SyncRadiusFactor : distance max (en rayons) entre le curseur et le premier cercle pour accepter le calage.
+/// SyncRadiusFactor : distance max (en rayons) entre le curseur et le premier cercle pour accepter le calage
+/// (1 = dans le cercle, comme osu! ; plus large laisse passer des clics de menu).
 /// OffsetStepMs : pas de réglage du décalage avec Page préc. / Page suiv. pendant la partie.
+/// TosuAddress : adresse de tosu (mode automatique : temps exact de la partie lu dans le jeu).
+/// TosuPath : chemin de tosu.exe, lancé en arrière-plan par Alpha. Vide : cherché à côté d'Alpha
+/// puis dans Téléchargements.
+/// AutoTune : en mode automatique, corrige la latence d'après les écarts mesurés par osu!.
+/// ClockOffsetMs : correction de latence retenue (plus = cliquer plus tôt), mise à jour après chaque partie.
 /// </summary>
 public sealed record AlphaSettings(
     double MaxEarlyMs = 50,
     double MaxLateMs = 50,
     double HoldMs = 30,
     double PlayfieldShiftOsuPx = 8,
-    double SyncRadiusFactor = 2,
-    double OffsetStepMs = 5);
+    double SyncRadiusFactor = 1,
+    double OffsetStepMs = 5,
+    string TosuAddress = "127.0.0.1:24050",
+    bool AutoTune = true,
+    double ClockOffsetMs = 0,
+    string TosuPath = "");

@@ -100,12 +100,28 @@ internal static class NativeMethods
 
     [DllImport("winmm.dll")]
     public static extern uint timeEndPeriod(uint period);
+
+    public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    public const uint TOKEN_QUERY = 0x0008;
+    public const int TokenElevation = 20;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    public static extern bool GetTokenInformation(IntPtr token, int infoClass, out int value, int length, out int returned);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool CloseHandle(IntPtr handle);
 }
 
 /// <summary>Codes de touches virtuelles utiles.</summary>
 public static class VirtualKeys
 {
-    public const int LeftButton = 0x01, Escape = 0x1B, PageUp = 0x21, PageDown = 0x22, Z = 0x5A, X = 0x58;
+    public const int LeftButton = 0x01, Escape = 0x1B, PageUp = 0x21, PageDown = 0x22, Z = 0x5A, X = 0x58, F8 = 0x77;
 }
 
 /// <summary>Accès à l'écran, au curseur, au clavier et à la fenêtre d'osu! lazer.</summary>
@@ -138,6 +154,37 @@ public static class WindowsDesktop
             }
         }
         return found;
+    }
+
+    /// <summary>
+    /// Vrai si osu! tourne en administrateur. Un programme qui ne l'est pas ne peut alors ni lire sa mémoire
+    /// (tosu) ni lui envoyer de clics (Windows les bloque sans erreur).
+    /// </summary>
+    public static bool IsOsuElevated()
+    {
+        bool elevated = false;
+        foreach (var p in Process.GetProcessesByName("osu!"))
+        {
+            using (p) elevated |= IsElevated(p.Id);
+        }
+        return elevated;
+    }
+
+    private static bool IsElevated(int pid)
+    {
+        var process = NativeMethods.OpenProcess(NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (process == IntPtr.Zero) return false;
+        try
+        {
+            if (!NativeMethods.OpenProcessToken(process, NativeMethods.TOKEN_QUERY, out var token)) return false;
+            try
+            {
+                return NativeMethods.GetTokenInformation(token, NativeMethods.TokenElevation, out int value, sizeof(int), out _)
+                       && value != 0;
+            }
+            finally { NativeMethods.CloseHandle(token); }
+        }
+        finally { NativeMethods.CloseHandle(process); }
     }
 
     /// <summary>Zone de jeu (zone cliente de la fenêtre) en pixels écran ; null si fenêtre réduite ou absente.</summary>
@@ -224,6 +271,16 @@ public sealed class WindowsCursorSource : ICursorSource
 
     /// <summary>Appelé avec le nouveau décalage quand l'utilisateur l'ajuste.</summary>
     public event Action<double>? OffsetChanged;
+
+    /// <summary>
+    /// Nouveau calage : remplace le décalage. Le temps peut alors reculer une fois
+    /// (sans danger tant que le moteur n'a encore rien joué).
+    /// </summary>
+    public void Rebase(double offsetMs)
+    {
+        OffsetMs = offsetMs;
+        _last = double.NegativeInfinity;
+    }
 
     public bool TryRead(out CursorSample sample)
     {

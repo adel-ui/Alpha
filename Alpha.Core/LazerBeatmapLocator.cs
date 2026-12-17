@@ -35,7 +35,36 @@ public static class LazerBeatmapLocator
     /// Retourne le chemin du fichier .osu de la beatmap la plus récemment jouée,
     /// ou null si aucune beatmap n'a été jouée ou si le fichier est introuvable.
     /// </summary>
-    public static string? FindLastPlayedOsuFile(string dataDir)
+    public static string? FindLastPlayedOsuFile(string dataDir) => WithRealmCopy(dataDir, realm =>
+    {
+        string? hash = null;
+        DateTimeOffset? latest = null;
+        foreach (var beatmap in realm.DynamicApi.All("Beatmap"))
+        {
+            var played = beatmap.DynamicApi.Get<DateTimeOffset?>("LastPlayed");
+            if (played is null || (latest is not null && played <= latest)) continue;
+            latest = played;
+            hash = beatmap.DynamicApi.Get<string?>("Hash");
+        }
+        return string.IsNullOrEmpty(hash) ? null : ResolveStoredFile(dataDir, hash);
+    });
+
+    /// <summary>
+    /// Retourne le fichier .osu dont l'empreinte MD5 (celle que donne tosu) vaut md5, ou null.
+    /// </summary>
+    public static string? FindOsuFileByMd5(string dataDir, string md5) => WithRealmCopy(dataDir, realm =>
+    {
+        foreach (var beatmap in realm.DynamicApi.All("Beatmap"))
+        {
+            if (!string.Equals(beatmap.DynamicApi.Get<string?>("MD5Hash"), md5, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var hash = beatmap.DynamicApi.Get<string?>("Hash");
+            return string.IsNullOrEmpty(hash) ? null : ResolveStoredFile(dataDir, hash);
+        }
+        return null;
+    });
+
+    private static string? WithRealmCopy(string dataDir, Func<Realm, string?> query)
     {
         var realmPath = Path.Combine(dataDir, "client.realm");
         if (!File.Exists(realmPath)) return null;
@@ -46,20 +75,8 @@ public static class LazerBeatmapLocator
         {
             var copy = Path.Combine(tempDir, "client.realm");
             File.Copy(realmPath, copy);
-
             using var realm = Realm.GetInstance(new RealmConfiguration(copy) { IsDynamic = true, IsReadOnly = true });
-            string? hash = null;
-            DateTimeOffset? latest = null;
-            foreach (var beatmap in realm.DynamicApi.All("Beatmap"))
-            {
-                var played = beatmap.DynamicApi.Get<DateTimeOffset?>("LastPlayed");
-                if (played is null || (latest is not null && played <= latest)) continue;
-                latest = played;
-                hash = beatmap.DynamicApi.Get<string?>("Hash");
-            }
-
-            if (string.IsNullOrEmpty(hash)) return null;
-            return ResolveStoredFile(dataDir, hash);
+            return query(realm);
         }
         finally
         {
