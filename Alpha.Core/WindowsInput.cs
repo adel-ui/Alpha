@@ -15,6 +15,7 @@ internal static class NativeMethods
     public const uint MOUSEEVENTF_LEFTUP = 0x0004;
     public const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
     public const uint MOUSEEVENTF_RIGHTUP = 0x0010;
+    public const uint MOUSEEVENTF_MOVE = 0x0001;
 
     public const uint KEYEVENTF_KEYUP = 0x0002;
     public const uint KEYEVENTF_SCANCODE = 0x0008;
@@ -336,6 +337,22 @@ public sealed class WindowsMouseClickSink(bool right = false) : IClickDevice
     {
         type = NativeMethods.INPUT_MOUSE,
         u = new NativeMethods.InputUnion { mi = new NativeMethods.MOUSEINPUT { dwFlags = flags } },
+    });
+}
+
+/// <summary>
+/// Déplacement relatif de la souris (SendInput) : vu aussi par les jeux en Raw Input, donc par osu! en mode relatif.
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class WindowsMouseMover : IMouseMover
+{
+    public void Move(int dx, int dy) => InputSender.Send(new NativeMethods.INPUT
+    {
+        type = NativeMethods.INPUT_MOUSE,
+        u = new NativeMethods.InputUnion
+        {
+            mi = new NativeMethods.MOUSEINPUT { dx = dx, dy = dy, dwFlags = NativeMethods.MOUSEEVENTF_MOVE },
+        },
     });
 }
 

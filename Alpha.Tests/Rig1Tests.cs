@@ -1,0 +1,99 @@
+using Alpha.Core;
+using Xunit;
+
+namespace Alpha.Tests;
+
+public class Rig1Tests
+{
+    private sealed class RecordingMover : IMouseMover
+    {
+        public List<(int Dx, int Dy)> Moves { get; } = new();
+        public void Move(int dx, int dy) => Moves.Add((dx, dy));
+    }
+
+    // Cercle au centre (500, 300), rayon 40, frappé à t = 1000 ms.
+    private static readonly HitCircle Note = new(1000, 500, 300, 40);
+
+    [Fact]
+    public void Plan_ne_bouge_pas_quand_la_force_est_nulle()
+    {
+        var (x, y) = Rig1Planner.Plan(new CursorSample(800, 100, 300), Note, 1, 0, 50);
+        Assert.Equal((0, 0), (x, y));
+    }
+
+    [Fact]
+    public void Plan_ne_bouge_pas_dans_le_cercle()
+    {
+        var (x, y) = Rig1Planner.Plan(new CursorSample(900, 510, 300), Note, 1, 1, 50);
+        Assert.Equal((0, 0), (x, y));
+    }
+
+    [Fact]
+    public void Plan_attend_que_le_cercle_soit_proche_dans_le_temps()
+    {
+        // 500 ms avant le cercle : au-delà de LeadMs (300), rien à faire.
+        var (x, y) = Rig1Planner.Plan(new CursorSample(500, 100, 300), Note, 1, 1, 50);
+        Assert.Equal((0, 0), (x, y));
+    }
+
+    [Fact]
+    public void Plan_ignore_les_spinners()
+    {
+        var spinner = new HitCircle(1000, 500, 300, 40, EndTimeMs: 2000, IsSpinner: true);
+        var (x, y) = Rig1Planner.Plan(new CursorSample(900, 100, 300), spinner, 1, 1, 50);
+        Assert.Equal((0, 0), (x, y));
+    }
+
+    [Fact]
+    public void Plan_va_vers_le_centre_et_plafonne_le_pas()
+    {
+        var (x, y) = Rig1Planner.Plan(new CursorSample(900, 100, 300), Note, 1, 1, 50);
+        Assert.True(x > 0);
+        Assert.Equal(0, y, 6);
+        Assert.True(x <= Rig1Planner.MaxStepPx + 1e-9);
+    }
+
+    [Fact]
+    public void Plus_la_force_est_grande_plus_le_pas_est_grand()
+    {
+        var faible = Rig1Planner.Plan(new CursorSample(900, 100, 300), Note, 1, 0.2, 50).X;
+        var forte = Rig1Planner.Plan(new CursorSample(900, 100, 300), Note, 1, 0.8, 50).X;
+        Assert.True(forte > faible);
+    }
+
+    [Fact]
+    public void La_force_se_change_en_pleine_partie()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var store = new SettingsStore(new AlphaSettings(Rig1Strength: 100), path);
+            var engine = new AlphaEngine(new[] { Note }, store.Current);
+            var mover = new RecordingMover();
+            var samples = new ReplayCursorSource(Enumerable.Range(700, 60).Select(t => new CursorSample(t, 100, 300)));
+            var source = new Rig1CursorSource(samples, engine, store, mover);
+
+            for (int i = 0; i < 30; i++) Assert.True(source.TryRead(out _));
+            int before = mover.Moves.Count;
+            Assert.True(before > 0);
+            Assert.True(mover.Moves.Sum(m => m.Dx) > 0);
+
+            // Coupée en pleine partie : plus aucun déplacement.
+            store.Update(s => s with { Rig1Strength = 0 });
+            for (int i = 0; i < 30; i++) Assert.True(source.TryRead(out _));
+            Assert.Equal(before, mover.Moves.Count);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Force_hors_bornes_refusee_et_zero_par_defaut()
+    {
+        Assert.Equal(0, SettingsLoader.Parse("{}").Rig1Strength);
+        Assert.Throws<InvalidDataException>(() => SettingsLoader.Parse("""{ "Rig1Strength": 150 }"""));
+        Assert.Throws<InvalidDataException>(() => SettingsLoader.Parse("""{ "Rig1Strength": -5 }"""));
+    }
+}

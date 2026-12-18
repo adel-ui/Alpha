@@ -35,6 +35,16 @@ public sealed class AlphaEngine
     public IReadOnlyList<MissRecord> Misses => _misses;
     public int MissCount => _misses.Count;
 
+    /// <summary>Prochain objet à frapper (pas encore résolu), ou null s'il n'en reste plus.</summary>
+    public HitCircle? NextTarget
+    {
+        get
+        {
+            int idx = NextUnresolved();
+            return idx < 0 ? null : _notes[idx];
+        }
+    }
+
     /// <summary>Vrai tant que le moteur tient le bouton enfoncé.</summary>
     public bool IsHolding => _releaseAt is not null;
 

@@ -47,6 +47,8 @@ public static class SettingsLoader
             throw new InvalidDataException("OutputKey : vide (souris) ou une lettre / un chiffre (ex. \"W\").");
         if (s.OutputKey2.Length != 1 || !char.IsAsciiLetterOrDigit(s.OutputKey2[0]))
             throw new InvalidDataException("OutputKey2 : une lettre ou un chiffre (ex. \"X\").");
+        if (s.Rig1Strength < 0 || s.Rig1Strength > 100)
+            throw new InvalidDataException("Rig1Strength : entre 0 et 100 (%).");
     }
 
     /// <summary>Charge le fichier, ou le crée avec les valeurs par défaut s'il manque.</summary>

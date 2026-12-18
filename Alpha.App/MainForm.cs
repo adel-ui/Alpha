@@ -263,6 +263,9 @@ sealed partial class MainForm : Form
             case "output":
                 SetOutput(message);
                 break;
+            case "rig1":
+                SetRig1(message);
+                break;
             case "resetLatency":
                 ResetLatency();
                 break;
@@ -346,6 +349,16 @@ sealed partial class MainForm : Form
             return;
         }
         Log($"Sortie : {ClickOutput.Describe(next)} (à partir de la prochaine partie).");
+    }
+
+    /// <summary>Force de RIG 1 (0 à 100 %). Enregistrée tout de suite : la partie en cours la prend au tick suivant.</summary>
+    private void SetRig1(JsonElement m)
+    {
+        if (!m.TryGetProperty("strength", out var v) || v.ValueKind != JsonValueKind.Number) return;
+        double value = Math.Round(Math.Clamp(v.GetDouble(), 0, 100));
+        if (_store.Current.Rig1Strength == value) return;
+        if (_store.Update(s => s with { Rig1Strength = value }) is string error)
+            Log($"RIG 1 non enregistré : {error}");
     }
 
     private string CurrentKey1(AlphaSettings s) => s.OutputKey.Length == 1 ? s.OutputKey.ToUpperInvariant() : _key1 ?? "Z";
@@ -455,6 +468,7 @@ sealed partial class MainForm : Form
                 key1 = CurrentKey1(settings),
                 key2 = settings.OutputKey2.ToUpperInvariant(),
                 alternate = settings.Alternate,
+                rig1 = settings.Rig1Strength,
                 text = ClickOutput.Describe(settings),
             },
             launchOsu = settings.LaunchOsu,

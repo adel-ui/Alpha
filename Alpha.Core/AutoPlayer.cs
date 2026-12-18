@@ -123,6 +123,7 @@ public sealed class AutoPlayer
         log.Line($"Mode automatique (tosu). Map : {snap.MapName}");
         log.Line($"Checksum : {snap.Checksum} ; mods tosu : {(snap.Mods.Count == 0 ? "aucun" : string.Join(",", snap.Mods))} ; vitesse {snap.Rate:0.##}");
         log.Line($"Sortie : {outputText}");
+        log.Line($"RIG 1 : force {settings.Rig1Strength:0} % au départ (modifiable pendant la partie).");
 
         var raw = LoadMap(snap, log);
         if (raw is null)
@@ -204,12 +205,16 @@ public sealed class AutoPlayer
         ForegroundGuardSink? guard = null;
         if (hwnd != IntPtr.Zero) output = guard = new ForegroundGuardSink(output, hwnd);
 
+        // RIG 1 : aide au curseur. Sa force est relue en direct dans les réglages (modifiable pendant la partie).
+        var assisted = new Rig1CursorSource(source, engine, _store, new WindowsMouseMover(),
+            () => hwnd == IntPtr.Zero || WindowsDesktop.IsForeground(hwnd));
+
         int pauses = 0;
         try
         {
             while (true)
             {
-                AlphaRunner.Run(engine, source, output);
+                AlphaRunner.Run(engine, assisted, output);
                 if (source.StopReason == TosuStop.Paused)
                 {
                     pauses++;
