@@ -17,6 +17,7 @@
   <ItemGroup>
     <EmbeddedResource Include="alpha.ico" LogicalName="alpha.ico" />
     <EmbeddedResource Include="ui\index.html" LogicalName="index.html" />
+    <EmbeddedResource Include="ui\fonts.css" LogicalName="fonts.css" />
   </ItemGroup>
 
   <ItemGroup>
