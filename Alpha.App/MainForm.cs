@@ -16,7 +16,7 @@ namespace Alpha.App;
 /// </summary>
 sealed partial class MainForm : Form
 {
-    private static readonly Color Bg = Color.FromArgb(5, 8, 15);
+    private static readonly Color Bg = Color.FromArgb(6, 5, 6); // même noir que le fond de la page (--bg)
     private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
     private const int LiveChartPoints = 60;
     private const int HistoryItems = GameHistory.MaxEntries;
@@ -534,16 +534,20 @@ sealed partial class MainForm : Form
         return stream is null ? null : new Icon(stream);
     }
 
-    /// <summary>Barre de titre sombre, de la couleur du fond (Windows 11 ; mode sombre seul sur Windows 10).</summary>
+    /// <summary>
+    /// Barre de titre de la couleur du fond, sans bordure de couleur autour de la fenêtre
+    /// (Windows 11 ; mode sombre seul sur Windows 10).
+    /// </summary>
     private void UseDarkTitleBar()
     {
         SetWindowAttribute(DwmUseImmersiveDarkMode, 1);
         SetWindowAttribute(DwmCaptionColor, ColorRef(Bg));
-        SetWindowAttribute(DwmBorderColor, ColorRef(Color.FromArgb(30, 36, 52)));
-        SetWindowAttribute(DwmTextColor, ColorRef(Color.FromArgb(238, 242, 255)));
+        SetWindowAttribute(DwmBorderColor, DwmColorNone);
+        SetWindowAttribute(DwmTextColor, ColorRef(Color.FromArgb(252, 248, 251)));
     }
 
     private const int DwmUseImmersiveDarkMode = 20, DwmBorderColor = 34, DwmCaptionColor = 35, DwmTextColor = 36;
+    private const int DwmColorNone = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE : pas de bordure
 
     private static int ColorRef(Color c) => c.R | (c.G << 8) | (c.B << 16);
 
