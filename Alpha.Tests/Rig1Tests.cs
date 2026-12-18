@@ -95,5 +95,83 @@ public class Rig1Tests
         Assert.Equal(0, SettingsLoader.Parse("{}").Rig1Strength);
         Assert.Throws<InvalidDataException>(() => SettingsLoader.Parse("""{ "Rig1Strength": 150 }"""));
         Assert.Throws<InvalidDataException>(() => SettingsLoader.Parse("""{ "Rig1Strength": -5 }"""));
+        Assert.Equal(0, SettingsLoader.Parse("{}").SpinStrength);
+        Assert.Throws<InvalidDataException>(() => SettingsLoader.Parse("""{ "SpinStrength": 101 }"""));
+    }
+
+    // ------------------------------------------------------------ aide aux spinners
+
+    // Spinner centré en (500, 300), de 1000 à 2000 ms ; rayon de cercle 40 -> orbite 50 px.
+    private static readonly HitCircle Spinner = new(1000, 500, 300, 40, EndTimeMs: 2000, IsSpinner: true);
+
+    [Fact]
+    public void Spin_rien_hors_du_spinner()
+    {
+        Assert.Equal((0, 0), SpinPlanner.Plan(new CursorSample(900, 550, 300), Spinner, 1, 1, 1));
+        Assert.Equal((0, 0), SpinPlanner.Plan(new CursorSample(2100, 550, 300), Spinner, 1, 1, 1));
+        Assert.Equal((0, 0), SpinPlanner.Plan(new CursorSample(1500, 550, 300), Spinner, 1, 0, 1));
+    }
+
+    [Fact]
+    public void Spin_tourne_dans_le_sens_demande()
+    {
+        // Curseur sur l'orbite, à droite du centre : en sens +1 il descend (y écran croissant), en -1 il monte.
+        var plus = SpinPlanner.Plan(new CursorSample(1500, 550, 300), Spinner, 1, 1, 1);
+        var moins = SpinPlanner.Plan(new CursorSample(1500, 550, 300), Spinner, 1, 1, -1);
+        Assert.True(plus.Y > 0);
+        Assert.True(moins.Y < 0);
+    }
+
+    [Fact]
+    public void Spin_plus_fort_tourne_plus_vite()
+    {
+        var faible = SpinPlanner.Plan(new CursorSample(1500, 550, 300), Spinner, 1, 0.2, 1).Y;
+        var fort = SpinPlanner.Plan(new CursorSample(1500, 550, 300), Spinner, 1, 1, 1).Y;
+        Assert.True(fort > faible);
+    }
+
+    [Fact]
+    public void Spin_arrondit_vers_l_orbite()
+    {
+        // Trop près du centre : poussé vers l'extérieur. Trop loin : ramené vers l'intérieur.
+        Assert.True(SpinPlanner.Plan(new CursorSample(1500, 510, 300), Spinner, 1, 1, 1).X > 0);
+        Assert.True(SpinPlanner.Plan(new CursorSample(1500, 700, 300), Spinner, 1, 1, 1).X < 0);
+    }
+
+    [Fact]
+    public void Spin_detecte_le_sens_du_joueur()
+    {
+        var droite = new CursorSample(0, 550, 300);
+        Assert.Equal(1, SpinPlanner.Direction(droite, new CursorSample(1, 549, 310), Spinner, -1));
+        Assert.Equal(-1, SpinPlanner.Direction(droite, new CursorSample(1, 549, 290), Spinner, 1));
+        // Immobile : on garde le sens courant.
+        Assert.Equal(-1, SpinPlanner.Direction(droite, droite, Spinner, -1));
+    }
+
+    [Fact]
+    public void Pendant_un_spinner_c_est_l_aide_spinner_qui_agit_et_se_regle_en_direct()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            // RIG 1 coupé, aide spinner à fond.
+            var store = new SettingsStore(new AlphaSettings(Rig1Strength: 0, SpinStrength: 100), path);
+            var engine = new AlphaEngine(new[] { Spinner }, store.Current);
+            var mover = new RecordingMover();
+            var samples = new ReplayCursorSource(Enumerable.Range(1100, 60).Select(t => new CursorSample(t, 550, 300)));
+            var source = new Rig1CursorSource(samples, engine, store, mover);
+
+            for (int i = 0; i < 30; i++) Assert.True(source.TryRead(out _));
+            int before = mover.Moves.Count;
+            Assert.True(before > 0);
+
+            store.Update(s => s with { SpinStrength = 0 });
+            for (int i = 0; i < 30; i++) Assert.True(source.TryRead(out _));
+            Assert.Equal(before, mover.Moves.Count);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

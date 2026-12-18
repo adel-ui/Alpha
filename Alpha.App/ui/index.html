@@ -413,7 +413,7 @@ body[data-on="false"] .hero-glow { opacity: .15; }
 .seg input:focus-visible + span { outline: 2px solid var(--mauve); outline-offset: 6px; border-radius: 6px; }
 .note { margin: 14px 0 0; color: var(--faint); font-size: 12px; }
 /* RIG 1 : curseur aux couleurs d'Alpha (partie remplie en mauve, --p = valeur en %) */
-.rig1 span { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.rig1 span { color: var(--muted); font-size: 13px; white-space: nowrap; min-width: 11.5em; }
 .rig1 output { min-width: 3.2em; text-align: right; color: var(--mauve); font-variant-numeric: tabular-nums; font-size: 13px; }
 .rig1 input[type=range] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 99px; cursor: pointer; outline: none;
   background: linear-gradient(90deg, var(--mauve-3), var(--mauve) var(--p, 0%), var(--line-hi) var(--p, 0%)); }
@@ -752,6 +752,11 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 22px; 
                 <span>RIG 1 · aide au curseur</span>
                 <input type="range" id="rig1" min="0" max="100" step="5" value="0" aria-label="Force de RIG 1" style="flex:1">
                 <output id="rig1-val">0 %</output>
+              </label>
+              <label class="rig1" style="display:flex;align-items:center;gap:.6rem;margin-top:.6rem">
+                <span>Spinner · aide à tourner</span>
+                <input type="range" id="spin" min="0" max="100" step="5" value="0" aria-label="Force de l'aide aux spinners" style="flex:1">
+                <output id="spin-val">0 %</output>
               </label>
               <p class="note" id="output-note">Pris en compte à partir de la prochaine partie.</p>
             </article>
@@ -1285,8 +1290,10 @@ function drawOutput(o) {
   }
   setText($("mode-single"), o.mouse ? "Clic gauche" : "Une touche");
   setText($("mode-alt"), o.mouse ? "Gauche + droit" : "Alterner");
-  const rig = $("rig1");
-  if (rig && document.activeElement !== rig) { rig.value = o.rig1 ?? 0; rig.style.setProperty("--p", `${o.rig1 ?? 0}%`); setText($("rig1-val"), `${o.rig1 ?? 0} %`); }
+  for (const id of ["rig1", "spin"]) {
+    const el = $(id), v = o[id] ?? 0;
+    if (el && document.activeElement !== el) { el.value = v; el.style.setProperty("--p", `${v}%`); setText($(`${id}-val`), `${v} %`); }
+  }
   setText($("output-note"), listening ? "Appuie sur une lettre ou un chiffre (Échap pour annuler)."
     : o.mouse ? "Pris en compte à partir de la prochaine partie."
     : "Mets les mêmes touches que dans osu! (Réglages > Entrée > Raccourcis > osu!). Pris en compte à la prochaine partie.");
@@ -1514,14 +1521,15 @@ document.addEventListener("click", e => {
 });
 for (const r of document.querySelectorAll('input[name="device"]'))
   r.addEventListener("change", () => { if (r.checked) { listening = null; changeOutput({ mouse: r.value === "mouse" }); } });
-// RIG 1 : la force se change à tout instant, y compris en pleine partie (envoyée à chaque mouvement du curseur).
-$("rig1").addEventListener("input", e => {
-  const v = Number(e.target.value);
-  output = Object.assign({}, output, { rig1: v });
-  e.target.style.setProperty("--p", `${v}%`);
-  setText($("rig1-val"), `${v} %`);
-  send("rig1", { strength: v });
-});
+// RIG 1 et aide aux spinners : la force se change à tout instant, y compris en pleine partie.
+for (const id of ["rig1", "spin"])
+  $(id).addEventListener("input", e => {
+    const v = Number(e.target.value);
+    output = Object.assign({}, output, { [id]: v });
+    e.target.style.setProperty("--p", `${v}%`);
+    setText($(`${id}-val`), `${v} %`);
+    send(id, { strength: v });
+  });
 for (const r of document.querySelectorAll('input[name="tapmode"]'))
   r.addEventListener("change", () => { if (r.checked) changeOutput({ alternate: r.value === "alternate" }); });
 for (const b of document.querySelectorAll(".keycap"))

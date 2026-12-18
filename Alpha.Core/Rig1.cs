@@ -48,25 +48,97 @@ public static class Rig1Planner
 }
 
 /// <summary>
-/// Décore la source de curseur de la partie : à chaque lecture, pousse le curseur vers le prochain cercle
-/// si RIG 1 est active. La force est relue dans les réglages à chaque échantillon : elle se change en pleine partie.
+/// Aide aux spinners : pendant un spinner, fait tourner le curseur autour de son centre, sur un cercle bien rond
+/// (rayon tiré vers OrbitRadius) et plus vite (jusqu'à MaxTurnsPerSec tours/s à 100 %), dans le sens où tourne déjà
+/// le joueur. Le mouvement s'ajoute à celui de la main.
+/// </summary>
+public static class SpinPlanner
+{
+    /// <summary>Vitesse de rotation ajoutée à 100 % : 8 tours/s (≈ 480 tr/min).</summary>
+    public const double MaxTurnsPerSec = 8;
+
+    /// <summary>Rayon de rotation visé (px écran) : un peu plus grand qu'un cercle de la map.</summary>
+    public static double OrbitRadius(HitCircle spinner) => Math.Max(spinner.Radius * 1.25, 40);
+
+    /// <summary>
+    /// Déplacement pour cet échantillon. strength : 0 à 1. dir : +1 ou -1, sens de rotation (angle écran).
+    /// Retourne (0, 0) hors du spinner.
+    /// </summary>
+    public static (double X, double Y) Plan(CursorSample cur, HitCircle spinner, double dtMs, double strength, int dir)
+    {
+        if (strength <= 0 || dtMs <= 0 || !spinner.IsSpinner) return (0, 0);
+        if (cur.TimeMs < spinner.TimeMs || cur.TimeMs > spinner.EndTimeMs) return (0, 0);
+
+        double dt = Math.Min(dtMs, Rig1Planner.MaxDtMs);
+        double ox = cur.X - spinner.X, oy = cur.Y - spinner.Y;
+        double r = Math.Sqrt(ox * ox + oy * oy);
+        double theta = r < 1 ? 0 : Math.Atan2(oy, ox);
+
+        // Tourner : avance d'angle proportionnelle à la force. Arrondir : rayon ramené vers l'orbite.
+        double newTheta = theta + (dir >= 0 ? 1 : -1) * strength * MaxTurnsPerSec * 2 * Math.PI / 1000 * dt;
+        double pull = Math.Min(1, strength * (1 - Math.Exp(-dt / 25)));
+        double newR = r + (OrbitRadius(spinner) - r) * pull;
+
+        double mx = spinner.X + newR * Math.Cos(newTheta) - cur.X;
+        double my = spinner.Y + newR * Math.Sin(newTheta) - cur.Y;
+        double m = Math.Sqrt(mx * mx + my * my);
+        if (m > Rig1Planner.MaxStepPx) { mx *= Rig1Planner.MaxStepPx / m; my *= Rig1Planner.MaxStepPx / m; }
+        return (mx, my);
+    }
+
+    /// <summary>Sens de rotation entre deux échantillons (+1 / -1) ; garde current si le curseur n'a pas tourné.</summary>
+    public static int Direction(CursorSample prev, CursorSample cur, HitCircle spinner, int current)
+    {
+        double px = prev.X - spinner.X, py = prev.Y - spinner.Y, cx = cur.X - spinner.X, cy = cur.Y - spinner.Y;
+        if (px * px + py * py < 25 || cx * cx + cy * cy < 25) return current; // trop près du centre : angle instable
+        double d = Math.Atan2(cy, cx) - Math.Atan2(py, px);
+        if (d > Math.PI) d -= 2 * Math.PI;
+        else if (d < -Math.PI) d += 2 * Math.PI;
+        if (Math.Abs(d) < 0.01) return current;
+        return d > 0 ? 1 : -1;
+    }
+}
+
+/// <summary>
+/// Décore la source de curseur de la partie : à chaque lecture, applique l'aide qui convient.
+/// Pendant un spinner : aide aux spinners (SpinStrength). Sinon : RIG 1, vers le prochain cercle (Rig1Strength).
+/// Les forces sont relues dans les réglages à chaque échantillon : elles se changent en pleine partie.
 /// active : false si osu! n'est pas au premier plan (on ne bouge pas la souris ailleurs).
 /// </summary>
 public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, SettingsStore store, IMouseMover mover,
     Func<bool>? active = null) : ICursorSource
 {
-    private double? _last;
+    private CursorSample? _last;
     private double _carryX, _carryY; // fractions de pixel gardées d'un échantillon à l'autre
+    private int _scan;               // premier objet pas encore dépassé (recherche du spinner en cours)
+    private int _spinDir = 1;
+
+    /// <summary>Le spinner en cours à l'instant t, ou null. Le temps avance : la recherche reprend où elle s'était arrêtée.</summary>
+    private HitCircle? ActiveSpinner(double t)
+    {
+        var notes = engine.Notes;
+        while (_scan < notes.Count && notes[_scan].TimeMs <= t && (!notes[_scan].IsSpinner || notes[_scan].EndTimeMs < t))
+            _scan++;
+        return _scan < notes.Count && notes[_scan].IsSpinner && notes[_scan].TimeMs <= t ? notes[_scan] : null;
+    }
 
     public bool TryRead(out CursorSample sample)
     {
         if (!inner.TryRead(out sample)) return false;
 
         var settings = store.Current;
-        double strength = settings.Rig1Strength / 100;
         double dx = 0, dy = 0;
-        if (strength > 0 && _last is double last && (active is null || active()) && engine.NextTarget is HitCircle note)
-            (dx, dy) = Rig1Planner.Plan(sample, note, sample.TimeMs - last, strength, settings.MaxLateMs);
+        if (_last is CursorSample last && (active is null || active()))
+        {
+            double dt = sample.TimeMs - last.TimeMs;
+            if (ActiveSpinner(sample.TimeMs) is HitCircle spinner)
+            {
+                _spinDir = SpinPlanner.Direction(last, sample, spinner, _spinDir);
+                (dx, dy) = SpinPlanner.Plan(sample, spinner, dt, settings.SpinStrength / 100, _spinDir);
+            }
+            else if (settings.Rig1Strength > 0 && engine.NextTarget is HitCircle note)
+                (dx, dy) = Rig1Planner.Plan(sample, note, dt, settings.Rig1Strength / 100, settings.MaxLateMs);
+        }
 
         if (dx == 0 && dy == 0)
         {
@@ -85,7 +157,7 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
                 _carryY -= iy;
             }
         }
-        _last = sample.TimeMs;
+        _last = sample;
         return true;
     }
 }

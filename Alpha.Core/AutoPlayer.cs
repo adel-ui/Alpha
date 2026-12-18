@@ -123,7 +123,8 @@ public sealed class AutoPlayer
         log.Line($"Mode automatique (tosu). Map : {snap.MapName}");
         log.Line($"Checksum : {snap.Checksum} ; mods tosu : {(snap.Mods.Count == 0 ? "aucun" : string.Join(",", snap.Mods))} ; vitesse {snap.Rate:0.##}");
         log.Line($"Sortie : {outputText}");
-        log.Line($"RIG 1 : force {settings.Rig1Strength:0} % au départ (modifiable pendant la partie).");
+        log.Line($"RIG 1 : force {settings.Rig1Strength:0} % ; aide spinner : {settings.SpinStrength:0} % " +
+                 "(valeurs au départ, modifiables pendant la partie).");
 
         var raw = LoadMap(snap, log);
         if (raw is null)

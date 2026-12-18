@@ -49,6 +49,8 @@ public static class SettingsLoader
             throw new InvalidDataException("OutputKey2 : une lettre ou un chiffre (ex. \"X\").");
         if (s.Rig1Strength < 0 || s.Rig1Strength > 100)
             throw new InvalidDataException("Rig1Strength : entre 0 et 100 (%).");
+        if (s.SpinStrength < 0 || s.SpinStrength > 100)
+            throw new InvalidDataException("SpinStrength : entre 0 et 100 (%).");
     }
 
     /// <summary>Charge le fichier, ou le crée avec les valeurs par défaut s'il manque.</summary>

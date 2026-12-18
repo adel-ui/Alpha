@@ -264,7 +264,10 @@ sealed partial class MainForm : Form
                 SetOutput(message);
                 break;
             case "rig1":
-                SetRig1(message);
+                SetStrength(message, spin: false);
+                break;
+            case "spin":
+                SetStrength(message, spin: true);
                 break;
             case "resetLatency":
                 ResetLatency();
@@ -351,14 +354,18 @@ sealed partial class MainForm : Form
         Log($"Sortie : {ClickOutput.Describe(next)} (à partir de la prochaine partie).");
     }
 
-    /// <summary>Force de RIG 1 (0 à 100 %). Enregistrée tout de suite : la partie en cours la prend au tick suivant.</summary>
-    private void SetRig1(JsonElement m)
+    /// <summary>
+    /// Force de RIG 1 ou de l'aide aux spinners (0 à 100 %). Enregistrée tout de suite :
+    /// la partie en cours la prend à l'échantillon suivant.
+    /// </summary>
+    private void SetStrength(JsonElement m, bool spin)
     {
         if (!m.TryGetProperty("strength", out var v) || v.ValueKind != JsonValueKind.Number) return;
         double value = Math.Round(Math.Clamp(v.GetDouble(), 0, 100));
-        if (_store.Current.Rig1Strength == value) return;
-        if (_store.Update(s => s with { Rig1Strength = value }) is string error)
-            Log($"RIG 1 non enregistré : {error}");
+        var current = _store.Current;
+        if ((spin ? current.SpinStrength : current.Rig1Strength) == value) return;
+        if (_store.Update(s => spin ? s with { SpinStrength = value } : s with { Rig1Strength = value }) is string error)
+            Log($"{(spin ? "Aide spinner" : "RIG 1")} non enregistré : {error}");
     }
 
     private string CurrentKey1(AlphaSettings s) => s.OutputKey.Length == 1 ? s.OutputKey.ToUpperInvariant() : _key1 ?? "Z";
@@ -469,6 +476,7 @@ sealed partial class MainForm : Form
                 key2 = settings.OutputKey2.ToUpperInvariant(),
                 alternate = settings.Alternate,
                 rig1 = settings.Rig1Strength,
+                spin = settings.SpinStrength,
                 text = ClickOutput.Describe(settings),
             },
             launchOsu = settings.LaunchOsu,

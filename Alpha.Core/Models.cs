@@ -53,6 +53,7 @@ public readonly record struct MissRecord(int NoteIndex, double TimeMs, double Cl
 /// Alternate : alterner deux touches (ou clic gauche / droit à la souris) au lieu d'en frapper une seule.
 /// LaunchOsu : l'application lance osu! s'il n'est pas ouvert. OsuPath : son chemin (vide = installation standard).
 /// Rig1Strength : force de l'aide au curseur, en % (0 = coupée). Lue à chaque instant : modifiable en pleine partie.
+/// SpinStrength : force de l'aide aux spinners, en % (0 = coupée) : cercles plus ronds et plus rapides. Modifiable en pleine partie.
 /// </summary>
 public sealed record AlphaSettings(
     double MaxEarlyMs = 50,
@@ -70,7 +71,8 @@ public sealed record AlphaSettings(
     string OsuPath = "",
     string OutputKey2 = "X",
     bool Alternate = false,
-    double Rig1Strength = 0)
+    double Rig1Strength = 0,
+    double SpinStrength = 0)
 {
     /// <summary>La touche de sortie, ou null pour le clic gauche.</summary>
     public char? OutputChar => OutputKey.Length == 1 ? char.ToUpperInvariant(OutputKey[0]) : null;
