@@ -76,4 +76,3 @@ dotnet publish Alpha.Cli/Alpha.Cli.csproj -c Release -r win-x64 --self-contained
 
 `scripts\install.ps1` fait ces deux publications puis installe.
 
-Utilisation hors ligne uniquement : un outil d'aide à la frappe est interdit en partie classée.
