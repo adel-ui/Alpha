@@ -41,6 +41,8 @@ sealed partial class MainForm : Form
     private string? _tosuExe;
     private bool _osuRunning;
     private bool _osuElevated;
+    private bool _rawMouse;
+    private long _nextConfigCheck;
     private bool _tosuRunning;
     private long _nextProcessCheck;
     private bool _pageReady;
@@ -376,6 +378,11 @@ sealed partial class MainForm : Form
             _osuElevated = _osuRunning && WindowsDesktop.IsOsuElevated() && !Environment.IsPrivilegedProcess;
             _tosuRunning = TosuLauncher.IsRunning();
         }
+        if (_local.ElapsedMilliseconds >= _nextConfigCheck)
+        {
+            _nextConfigCheck = _local.ElapsedMilliseconds + 5000; // input.json d'osu! (réglage « Souris haute précision »)
+            _rawMouse = OsuGame.UsesHighPrecisionMouse() == true;
+        }
 
         bool on = player.Switch.On;
         var phase = player.Phase;
@@ -416,7 +423,7 @@ sealed partial class MainForm : Form
             phaseState,
             playing = phase == AlphaPhase.Playing && on,
             statusText,
-            warning = _osuElevated ? AlphaInstance.ElevatedOsuWarning : null,
+            warning = _osuElevated ? AlphaInstance.ElevatedOsuWarning : _rawMouse ? OsuGame.HighPrecisionMouseWarning : null,
             on,
             osu,
             tosu,

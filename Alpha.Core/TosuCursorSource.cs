@@ -90,6 +90,9 @@ public sealed class TosuCursorSource : ICursorSource
     public double AdjustMs { get; set; }
     public TosuStop StopReason { get; private set; }
 
+    /// <summary>Temps de la partie selon Alpha, maintenant (pour le suivi dans le log).</summary>
+    public double ClockNow => _clock.Now(_local.Elapsed.TotalMilliseconds) + AdjustMs;
+
     /// <summary>Chaque nouveau message de tosu pendant la partie.</summary>
     public event Action<TosuSnapshot>? Snapshot;
 

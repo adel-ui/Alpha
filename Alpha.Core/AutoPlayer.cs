@@ -166,6 +166,10 @@ public sealed class AutoPlayer
 
         source.Snapshot += s =>
         {
+            // Suivi (diagnostic) : temps lu par tosu, horloge d'Alpha et curseur, à chaque message.
+            var c = WindowsDesktop.ReadCursor(0);
+            log.Line($"Suivi : tosu {s.LiveMs / mods.Rate:F0} ms, horloge {source.ClockNow:F0} ms, " +
+                     $"curseur ({c.X:F0}, {c.Y:F0}), frappes osu! {s.HitErrors.Count}");
             lastErrors = s.HitErrors;
             if (s.HitErrors.Count < processed) processed = 0;
             if (!tuning) processed = s.HitErrors.Count;
@@ -326,6 +330,38 @@ public static class OsuGame
         foreach (var candidate in new[] { Path.Combine(root, "osu!.exe"), Path.Combine(root, "current", "osu!.exe") })
             if (File.Exists(candidate)) return candidate;
         return null;
+    }
+
+    public const string HighPrecisionMouseWarning =
+        "« Souris haute précision » est activée dans osu! : le curseur du jeu se décale de celui de Windows " +
+        "(dès que la souris touche un bord d'écran) et Alpha vise à côté. Désactive-la : osu! > Réglages > " +
+        "Entrée > Souris > décocher « Souris haute précision ».";
+
+    /// <summary>
+    /// Vrai si la souris d'osu! lazer est en mode relatif (« Souris haute précision », input.json) :
+    /// son curseur n'est alors plus celui de Windows, que lit Alpha. Null si la config est illisible.
+    /// </summary>
+    public static bool? UsesHighPrecisionMouse(string? configDir = null)
+    {
+        var path = Path.Combine(configDir ?? LazerBeatmapLocator.DefaultDataDir, "input.json");
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            if (!doc.RootElement.TryGetProperty("InputHandlers", out var handlers)
+                || handlers.ValueKind != System.Text.Json.JsonValueKind.Array) return null;
+            foreach (var h in handlers.EnumerateArray())
+            {
+                if (h.ValueKind != System.Text.Json.JsonValueKind.Object
+                    || !h.TryGetProperty("$type", out var type) || type.GetString()?.Contains("MouseHandler") != true) continue;
+                bool enabled = !h.TryGetProperty("Enabled", out var en) || en.ValueKind != System.Text.Json.JsonValueKind.False;
+                return enabled && h.TryGetProperty("UseRelativeMode", out var rel) && rel.ValueKind == System.Text.Json.JsonValueKind.True;
+            }
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Lance osu! comme un double-clic (il reste ouvert quand Alpha se ferme).</summary>

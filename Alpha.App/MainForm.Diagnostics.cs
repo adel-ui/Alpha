@@ -108,6 +108,14 @@ sealed partial class MainForm
             : new Check(game, "Bibliothèque de maps", "warn", "Base de lazer (client.realm) introuvable.",
                 "Alpha lira les maps uniquement par tosu. Si lazer garde ses données ailleurs, vérifie storage.ini dans %AppData%\\osu."));
 
+        checks.Add(OsuGame.UsesHighPrecisionMouse() switch
+        {
+            true => new Check(game, "Souris d'osu!", "bad", "« Souris haute précision » activée : le curseur du jeu se décale de celui de Windows.",
+                OsuGame.HighPrecisionMouseWarning),
+            false => new Check(game, "Souris d'osu!", "ok", "Le curseur du jeu suit celui de Windows."),
+            null => new Check(game, "Souris d'osu!", "off", "Réglages de la souris d'osu! (input.json) illisibles."),
+        });
+
         // ------------------------------------------------ tosu
         const string tosu = "tosu";
         checks.Add(_tosuExe is not null

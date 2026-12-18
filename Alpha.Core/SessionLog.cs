@@ -65,7 +65,7 @@ public sealed class SessionLog : IDisposable
         {
             var n = engine.Notes[i];
             var kind = n.IsSpinner ? "spinner" : n.HasDuration ? "slider " : "cercle ";
-            var head = $"  #{i,4} {kind} {n.TimeMs,9:F0}";
+            var head = $"  #{i,4} {kind} {n.TimeMs,9:F0} à ({n.X,4:F0}, {n.Y,4:F0})";
 
             if (presses.TryGetValue(i, out var p))
                 Line($"{head}  CLIC à {p.PressTimeMs,9:F0}  écart {p.OffsetMs,6:+0;-0;0} ms  " +
