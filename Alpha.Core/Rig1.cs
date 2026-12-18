@@ -60,27 +60,43 @@ public static class SpinPlanner
     /// <summary>Rayon de rotation visé (px écran) : un peu plus grand qu'un cercle de la map.</summary>
     public static double OrbitRadius(HitCircle spinner) => Math.Max(spinner.Radius * 1.25, 40);
 
+    /// <summary>Retard maximal toléré entre le curseur et l'angle visé (au-delà, l'angle visé attend le curseur).</summary>
+    public const double MaxLagRad = Math.PI / 2;
+
     /// <summary>
     /// Déplacement pour cet échantillon. strength : 0 à 1. dir : +1 ou -1, sens de rotation (angle écran).
+    /// phase : angle visé, gardé d'un échantillon à l'autre (null au début du spinner).
+    /// L'angle visé avance à vitesse garantie (strength × MaxTurnsPerSec) : si un déplacement a été moins efficace
+    /// que prévu (accélération du pointeur Windows, main qui freine), l'écart est rattrapé au suivant. Le joueur
+    /// n'est jamais freiné : s'il tourne plus vite, l'angle visé le suit. Tout seul, le curseur tourne donc à cette vitesse.
     /// Retourne (0, 0) hors du spinner.
     /// </summary>
-    public static (double X, double Y) Plan(CursorSample cur, HitCircle spinner, double dtMs, double strength, int dir)
+    public static (double X, double Y) Plan(CursorSample cur, HitCircle spinner, double dtMs, double strength, int dir,
+        ref double? phase)
     {
         if (strength <= 0 || dtMs <= 0 || !spinner.IsSpinner) return (0, 0);
         if (cur.TimeMs < spinner.TimeMs || cur.TimeMs > spinner.EndTimeMs) return (0, 0);
 
         double dt = Math.Min(dtMs, Rig1Planner.MaxDtMs);
+        int sign = dir >= 0 ? 1 : -1;
         double ox = cur.X - spinner.X, oy = cur.Y - spinner.Y;
         double r = Math.Sqrt(ox * ox + oy * oy);
-        double theta = r < 1 ? 0 : Math.Atan2(oy, ox);
+        double theta = r < 1 ? phase ?? 0 : Math.Atan2(oy, ox);
 
-        // Tourner : avance d'angle proportionnelle à la force. Arrondir : rayon ramené vers l'orbite.
-        double newTheta = theta + (dir >= 0 ? 1 : -1) * strength * MaxTurnsPerSec * 2 * Math.PI / 1000 * dt;
+        // Avance de l'angle visé par rapport au curseur, dans le sens de rotation.
+        double target = phase ?? theta;
+        double lead = WrapPi(target - theta) * sign;
+        if (lead < 0) target = theta;                                  // le joueur est en avance : on le suit
+        else if (lead > MaxLagRad) target = theta + sign * MaxLagRad;  // trop de retard : on ne tire pas en travers
+        target += sign * strength * MaxTurnsPerSec * 2 * Math.PI / 1000 * dt;
+        phase = WrapPi(target);
+
+        // Arrondir : rayon ramené vers l'orbite.
         double pull = Math.Min(1, strength * (1 - Math.Exp(-dt / 25)));
         double newR = r + (OrbitRadius(spinner) - r) * pull;
 
-        double mx = spinner.X + newR * Math.Cos(newTheta) - cur.X;
-        double my = spinner.Y + newR * Math.Sin(newTheta) - cur.Y;
+        double mx = spinner.X + newR * Math.Cos(target) - cur.X;
+        double my = spinner.Y + newR * Math.Sin(target) - cur.Y;
         double m = Math.Sqrt(mx * mx + my * my);
         if (m > Rig1Planner.MaxStepPx) { mx *= Rig1Planner.MaxStepPx / m; my *= Rig1Planner.MaxStepPx / m; }
         return (mx, my);
@@ -91,11 +107,18 @@ public static class SpinPlanner
     {
         double px = prev.X - spinner.X, py = prev.Y - spinner.Y, cx = cur.X - spinner.X, cy = cur.Y - spinner.Y;
         if (px * px + py * py < 25 || cx * cx + cy * cy < 25) return current; // trop près du centre : angle instable
-        double d = Math.Atan2(cy, cx) - Math.Atan2(py, px);
-        if (d > Math.PI) d -= 2 * Math.PI;
-        else if (d < -Math.PI) d += 2 * Math.PI;
+        double d = WrapPi(Math.Atan2(cy, cx) - Math.Atan2(py, px));
         if (Math.Abs(d) < 0.01) return current;
         return d > 0 ? 1 : -1;
+    }
+
+    /// <summary>Angle ramené dans ]-π, π].</summary>
+    private static double WrapPi(double a)
+    {
+        a %= 2 * Math.PI;
+        if (a > Math.PI) a -= 2 * Math.PI;
+        else if (a <= -Math.PI) a += 2 * Math.PI;
+        return a;
     }
 }
 
@@ -112,6 +135,8 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
     private double _carryX, _carryY; // fractions de pixel gardées d'un échantillon à l'autre
     private int _scan;               // premier objet pas encore dépassé (recherche du spinner en cours)
     private int _spinDir = 1;
+    private double? _spinPhase;      // angle visé dans le spinner en cours
+    private double _spinOf = double.NaN; // début du spinner auquel _spinPhase se rapporte
 
     /// <summary>Le spinner en cours à l'instant t, ou null. Le temps avance : la recherche reprend où elle s'était arrêtée.</summary>
     private HitCircle? ActiveSpinner(double t)
@@ -133,8 +158,10 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
             double dt = sample.TimeMs - last.TimeMs;
             if (ActiveSpinner(sample.TimeMs) is HitCircle spinner)
             {
-                _spinDir = SpinPlanner.Direction(last, sample, spinner, _spinDir);
-                (dx, dy) = SpinPlanner.Plan(sample, spinner, dt, settings.SpinStrength / 100, _spinDir);
+                if (_spinOf != spinner.TimeMs) { _spinOf = spinner.TimeMs; _spinPhase = null; } // nouveau spinner
+                int dir = SpinPlanner.Direction(last, sample, spinner, _spinDir);
+                if (dir != _spinDir) { _spinDir = dir; _spinPhase = null; } // le joueur change de sens : on repart de lui
+                (dx, dy) = SpinPlanner.Plan(sample, spinner, dt, settings.SpinStrength / 100, _spinDir, ref _spinPhase);
             }
             else if (settings.Rig1Strength > 0 && engine.NextTarget is HitCircle note)
                 (dx, dy) = Rig1Planner.Plan(sample, note, dt, settings.Rig1Strength / 100, settings.MaxLateMs);
