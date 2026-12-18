@@ -118,11 +118,11 @@ public sealed class AutoPlayer
         var settings = _store.Current;
         var snap = _tosu.Latest!;
         using var log = SessionLog.Create(_logDir);
-        var key = _keyOverride ?? settings.OutputChar;
+        var outputText = ClickOutput.Describe(settings, _keyOverride);
         log.Settings(settings);
         log.Line($"Mode automatique (tosu). Map : {snap.MapName}");
         log.Line($"Checksum : {snap.Checksum} ; mods tosu : {(snap.Mods.Count == 0 ? "aucun" : string.Join(",", snap.Mods))} ; vitesse {snap.Rate:0.##}");
-        log.Line($"Sortie : {(key is char k ? $"touche {k}" : "clic gauche")}");
+        log.Line($"Sortie : {outputText}");
 
         var raw = LoadMap(snap, log);
         if (raw is null)
@@ -199,8 +199,8 @@ public sealed class AutoPlayer
             log.Line($"Réglage manuel {step:+0;-0;0} ms -> {source.AdjustMs:+0.0;-0.0;0} ms");
         };
 
-        using var device = key is char ck ? (IDisposable)new WindowsKeyClickSink(ck) : new WindowsMouseClickSink();
-        IClickSink output = (IClickSink)device;
+        using var device = ClickOutput.Create(settings, _keyOverride);
+        IClickSink output = device;
         ForegroundGuardSink? guard = null;
         if (hwnd != IntPtr.Zero) output = guard = new ForegroundGuardSink(output, hwnd);
 

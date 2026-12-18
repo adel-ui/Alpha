@@ -15,6 +15,39 @@ public interface IClickSink
     void Release(double timeMs);
 }
 
+/// <summary>Sortie réelle (souris, clavier) : Dispose relâche ce qui est resté enfoncé.</summary>
+public interface IClickDevice : IClickSink, IDisposable;
+
+/// <summary>
+/// Alterne entre deux sorties, un appui sur deux (comme on alterne Z / X à la main).
+/// Chaque relâchement va à la sortie du dernier appui.
+/// </summary>
+public sealed class AlternatingClickSink(IClickDevice first, IClickDevice second) : IClickDevice
+{
+    private IClickDevice _next = first;
+    private IClickDevice? _held;
+
+    public void Press(double timeMs)
+    {
+        _held?.Release(timeMs);
+        _held = _next;
+        _next = ReferenceEquals(_next, first) ? second : first;
+        _held.Press(timeMs);
+    }
+
+    public void Release(double timeMs)
+    {
+        _held?.Release(timeMs);
+        _held = null;
+    }
+
+    public void Dispose()
+    {
+        first.Dispose();
+        second.Dispose();
+    }
+}
+
 /// <summary>Rejoue un enregistrement de curseur : lignes "temps,x,y" (ms, pixels écran).</summary>
 public sealed class ReplayCursorSource : ICursorSource
 {

@@ -403,8 +403,8 @@ body[data-on="false"] .hero-glow { opacity: .15; }
 .alpha-state p { margin: 6px 0 0; color: var(--muted); }
 .alpha-cards { width: 100%; max-width: 860px; grid-template-columns: 1fr 1fr; }
 
-.seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); }
-.seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 12px; background: var(--grad-pill); box-shadow: inset 0 0 0 1px rgba(235, 166, 223, .25), 0 6px 18px rgba(0, 0, 0, .35); transition: transform .5s var(--spring); }
+.seg { position: relative; display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); padding: 4px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); }
+.seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n, 3)); border-radius: 12px; background: var(--grad-pill); box-shadow: inset 0 0 0 1px rgba(235, 166, 223, .25), 0 6px 18px rgba(0, 0, 0, .35); transition: transform .5s var(--spring); }
 .seg label { position: relative; z-index: 1; display: grid; place-items: center; gap: 2px; padding: 12px 6px; cursor: pointer; color: var(--muted); transition: color .3s; text-align: center; }
 .seg label b { font-weight: 500; font-size: 14px; }
 .seg label small { font-size: 11.5px; color: var(--faint); }
@@ -412,6 +412,21 @@ body[data-on="false"] .hero-glow { opacity: .15; }
 .seg input:checked + span { color: var(--text); }
 .seg input:focus-visible + span { outline: 2px solid var(--mauve); outline-offset: 6px; border-radius: 6px; }
 .note { margin: 14px 0 0; color: var(--faint); font-size: 12px; }
+
+/* Touches de frappe : clic sur une case, puis la touche voulue. */
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.keycap {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px 10px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line);
+  color: var(--muted); font-size: 12.5px; transition: border-color .2s, box-shadow .2s, opacity .2s, color .2s;
+}
+.keycap:hover:not(:disabled) { border-color: var(--line-hi); color: var(--text); }
+.keycap kbd { min-width: 34px; height: 30px; font-size: 14px; }
+.keycap.listening { border-color: var(--mauve); color: var(--text); box-shadow: 0 0 0 3px rgba(235, 166, 223, .18); }
+.keycap.listening kbd { animation: blink 1s steps(2) infinite; }
+.keycap:disabled { opacity: .38; cursor: default; }
+@keyframes blink { 50% { opacity: .35; } }
+.seg-mode { margin-top: 12px; }
 
 .lat { display: flex; align-items: center; gap: 22px; }
 .dial { position: relative; width: 132px; height: 132px; flex: none; }
@@ -711,13 +726,21 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 22px; 
           <div class="grid alpha-cards stagger">
             <article class="card" style="--i:1">
               <header class="card-head"><h2>Alpha frappe avec</h2></header>
-              <div class="seg" role="radiogroup" aria-label="Sortie">
-                <span class="seg-thumb" id="seg-thumb"></span>
-                <label><input type="radio" name="output" value=""><span><b>Clic gauche</b></span></label>
-                <label><input type="radio" name="output" value="Z"><span><b>Touche Z</b></span></label>
-                <label><input type="radio" name="output" value="X"><span><b>Touche X</b></span></label>
+              <div class="seg" style="--n:2" role="radiogroup" aria-label="Sortie">
+                <span class="seg-thumb"></span>
+                <label><input type="radio" name="device" value="mouse"><span><b>Souris</b></span></label>
+                <label><input type="radio" name="device" value="keys"><span><b>Clavier</b></span></label>
               </div>
-              <p class="note">Pris en compte à partir de la prochaine partie.</p>
+              <div class="keys" id="keys">
+                <button type="button" class="keycap" data-slot="key1" title="Clique, puis appuie sur la touche voulue"><span>Touche 1</span><kbd>Z</kbd></button>
+                <button type="button" class="keycap" data-slot="key2" title="Clique, puis appuie sur la touche voulue"><span>Touche 2</span><kbd>X</kbd></button>
+              </div>
+              <div class="seg seg-mode" style="--n:2" role="radiogroup" aria-label="Mode de frappe">
+                <span class="seg-thumb"></span>
+                <label><input type="radio" name="tapmode" value="single"><span><b id="mode-single">Une touche</b></span></label>
+                <label><input type="radio" name="tapmode" value="alternate"><span><b id="mode-alt">Alterner</b></span></label>
+              </div>
+              <p class="note" id="output-note">Pris en compte à partir de la prochaine partie.</p>
             </article>
 
             <article class="card" style="--i:2">
@@ -1225,10 +1248,41 @@ function setDial(ms) {
     `M60,10 A50,50 0 0 ${angle > 0 ? 1 : 0} ${x.toFixed(2)},${y.toFixed(2)}`);
 }
 function placeSegThumb() {
-  const inputs = [...document.querySelectorAll('input[name="output"]')];
-  const i = Math.max(0, inputs.findIndex(r => r.checked));
-  $("seg-thumb").style.transform = `translateX(${i * 100}%)`;
+  for (const seg of document.querySelectorAll(".seg")) {
+    const inputs = [...seg.querySelectorAll("input")];
+    const i = Math.max(0, inputs.findIndex(r => r.checked));
+    seg.querySelector(".seg-thumb").style.transform = `translateX(${i * 100}%)`;
+  }
 }
+
+// ---------------------------------------------------------------- sortie : souris / clavier, touches, alterné
+let output = { mouse: true, key1: "Z", key2: "X", alternate: false };
+let listening = null; // "key1" / "key2" pendant qu'on attend une touche
+function setRadio(name, value) { for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.checked = r.value === value; }
+function drawOutput(o) {
+  output = o;
+  setRadio("device", o.mouse ? "mouse" : "keys");
+  setRadio("tapmode", o.alternate ? "alternate" : "single");
+  $("keys").hidden = o.mouse;
+  for (const b of document.querySelectorAll(".keycap")) {
+    const slot = b.dataset.slot;
+    b.classList.toggle("listening", listening === slot);
+    setText(b.querySelector("kbd"), listening === slot ? "…" : o[slot]);
+    b.disabled = slot === "key2" && !o.alternate;
+  }
+  setText($("mode-single"), o.mouse ? "Clic gauche" : "Une touche");
+  setText($("mode-alt"), o.mouse ? "Gauche + droit" : "Alterner");
+  setText($("output-note"), listening ? "Appuie sur une lettre ou un chiffre (Échap pour annuler)."
+    : o.mouse ? "Pris en compte à partir de la prochaine partie."
+    : "Mets les mêmes touches que dans osu! (Réglages > Entrée > Raccourcis > osu!). Pris en compte à la prochaine partie.");
+  placeSegThumb();
+}
+function changeOutput(patch) {
+  const next = Object.assign({}, output, patch);
+  drawOutput(next);
+  send("output", { mouse: next.mouse, key1: next.key1, key2: next.key2, alternate: next.alternate });
+}
+function stopListening() { listening = null; drawOutput(output); }
 function drawAlpha(s) {
   const on = isOn(s);
   const wrap = $("orb-wrap");
@@ -1239,8 +1293,7 @@ function drawAlpha(s) {
   setText($("alpha-sub"), s.playing ? "Bouge la souris sur les cercles : il s'occupe des clics."
     : on ? "Il frappera dès ta prochaine partie. Clique sur le cercle pour le couper."
     : "Il ne touchera à rien. Clique sur le cercle pour le réactiver.");
-  for (const r of document.querySelectorAll('input[name="output"]')) r.checked = r.value === s.output;
-  placeSegThumb();
+  drawOutput(s.output);
   countTo($("lat-value"), s.latency, fmtMs);
   setDial(s.latency);
   $("dial").setAttribute("aria-label", `Latence apprise : ${fmtMs(s.latency)} ms`);
@@ -1444,8 +1497,25 @@ document.addEventListener("click", e => {
   if (action.dataset.action === "toggle") { toggle("menu"); return; }
   send(action.dataset.action);
 });
-for (const r of document.querySelectorAll('input[name="output"]'))
-  r.addEventListener("change", () => { if (r.checked) { placeSegThumb(); send("output", { key: r.value }); } });
+for (const r of document.querySelectorAll('input[name="device"]'))
+  r.addEventListener("change", () => { if (r.checked) { listening = null; changeOutput({ mouse: r.value === "mouse" }); } });
+for (const r of document.querySelectorAll('input[name="tapmode"]'))
+  r.addEventListener("change", () => { if (r.checked) changeOutput({ alternate: r.value === "alternate" }); });
+for (const b of document.querySelectorAll(".keycap"))
+  b.addEventListener("click", e => { e.stopPropagation(); listening = listening === b.dataset.slot ? null : b.dataset.slot; drawOutput(output); });
+document.addEventListener("click", () => { if (listening) stopListening(); });
+document.addEventListener("keydown", e => {
+  if (!listening) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.key === "Escape") { stopListening(); return; }
+  // Lettres d'après la disposition du clavier (AZERTY : W reste W) ; chiffres d'après la touche (sans Maj).
+  const key = /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : /^Digit\d$/.test(e.code) ? e.code.slice(5) : null;
+  if (!key) return;
+  const slot = listening;
+  listening = null;
+  changeOutput({ [slot]: key });
+}, true);
 $("launch-osu").addEventListener("change", e => send("launchOsuSetting", { value: e.target.checked }));
 document.addEventListener("contextmenu", e => e.preventDefault());
 // Barre de titre : glisser pour déplacer la fenêtre, double-clic pour l'agrandir.
@@ -1492,7 +1562,7 @@ if (!host) (() => {
     osu: { state: "ok", label: "Ouvert", text: "Le jeu tourne", canLaunch: false, canChoose: false },
     tosu: { state: "ok", label: "Connecté", text: "Lit le jeu en direct", canLaunch: false, canChoose: false },
     alpha: { state: "ok", label: "Actif", text: "Prêt à jouer", canLaunch: false, canChoose: false },
-    game: null, latency: 1.3, canResetLatency: true, output: "", launchOsu: true, tosuPath: "installé avec Alpha",
+    game: null, latency: 1.3, canResetLatency: true, output: { mouse: false, key1: "W", key2: "X", alternate: true }, launchOsu: true, tosuPath: "installé avec Alpha",
     history: { version: 1, items },
     report: { checkedAt: "", ok: 0, problems: 0, total: 0, items: [
       ok("osu!", "osu! lazer installé", "C:\\Users\\adel\\AppData\\Local\\osulazer\\current\\osu!.exe"),
@@ -1536,7 +1606,7 @@ if (!host) (() => {
   }
   send = (type, extra) => {
     if (type === "toggle") { st.on = !st.on; addLog(st.on ? "Alpha activé." : "Alpha coupé."); }
-    else if (type === "output") st.output = extra.key;
+    else if (type === "output") st.output = Object.assign({}, extra);
     else if (type === "resetLatency") { st.latency = 0; st.canResetLatency = false; addLog("Latence remise à 0 : Alpha la réapprendra pendant les prochaines parties."); }
     else if (type === "launchOsuSetting") st.launchOsu = extra.value;
     else if (type === "copyReport") addLog("Rapport copié dans le presse-papiers.");

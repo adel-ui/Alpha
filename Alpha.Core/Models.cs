@@ -48,7 +48,9 @@ public readonly record struct MissRecord(int NoteIndex, double TimeMs, double Cl
 /// puis dans Téléchargements.
 /// AutoTune : en mode automatique, corrige la latence d'après les écarts mesurés par osu!.
 /// ClockOffsetMs : correction de latence retenue (plus = cliquer plus tôt), mise à jour après chaque partie.
-/// OutputKey : vide = clic gauche ; sinon la touche à frapper (lettre ou chiffre, ex. "Z").
+/// OutputKey : vide = souris ; sinon la touche à frapper (lettre ou chiffre, ex. "W").
+/// OutputKey2 : la deuxième touche, frappée un coup sur deux quand Alternate est vrai.
+/// Alternate : alterner deux touches (ou clic gauche / droit à la souris) au lieu d'en frapper une seule.
 /// LaunchOsu : l'application lance osu! s'il n'est pas ouvert. OsuPath : son chemin (vide = installation standard).
 /// </summary>
 public sealed record AlphaSettings(
@@ -64,8 +66,13 @@ public sealed record AlphaSettings(
     string TosuPath = "",
     string OutputKey = "",
     bool LaunchOsu = true,
-    string OsuPath = "")
+    string OsuPath = "",
+    string OutputKey2 = "X",
+    bool Alternate = false)
 {
     /// <summary>La touche de sortie, ou null pour le clic gauche.</summary>
     public char? OutputChar => OutputKey.Length == 1 ? char.ToUpperInvariant(OutputKey[0]) : null;
+
+    /// <summary>La deuxième touche (alterné), ou null.</summary>
+    public char? OutputChar2 => OutputKey2.Length == 1 ? char.ToUpperInvariant(OutputKey2[0]) : null;
 }

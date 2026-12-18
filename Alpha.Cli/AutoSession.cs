@@ -9,12 +9,11 @@ static class AutoSession
     public static int Run(TosuClient tosu, Stopwatch local, CliOptions o, SettingsStore store)
     {
         var settings = store.Current;
-        var key = o.Key ?? settings.OutputChar;
         Console.WriteLine();
         Console.WriteLine("tosu détecté : MODE AUTOMATIQUE.");
         Console.WriteLine("  Lance une map dans osu! : Alpha se cale tout seul, tu bouges juste la souris.");
         Console.WriteLine("  En jeu : F8 = couper / remettre Alpha ; Page préc. = cliquer plus tôt, Page suiv. = plus tard.");
-        Console.WriteLine($"  Sortie : {(key is char k ? $"touche {k}" : "clic gauche")}. Correction de latence : {settings.ClockOffsetMs:+0.0;-0.0;0} ms.");
+        Console.WriteLine($"  Sortie : {ClickOutput.Describe(settings, o.Key)}. Correction de latence : {settings.ClockOffsetMs:+0.0;-0.0;0} ms.");
         Console.WriteLine("  Dans cette fenêtre : [Q] quitter.");
 
         var player = new AutoPlayer(tosu, local, store, SessionLog.DefaultDirectory, o.DataDir, o.Key);

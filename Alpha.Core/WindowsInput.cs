@@ -13,6 +13,8 @@ internal static class NativeMethods
 
     public const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
     public const uint MOUSEEVENTF_LEFTUP = 0x0004;
+    public const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
+    public const uint MOUSEEVENTF_RIGHTUP = 0x0010;
 
     public const uint KEYEVENTF_KEYUP = 0x0002;
     public const uint KEYEVENTF_SCANCODE = 0x0008;
@@ -315,14 +317,19 @@ internal static class InputSender
     }
 }
 
-/// <summary>Clic gauche réel (SendInput). Dispose relâche le bouton s'il est resté enfoncé.</summary>
+/// <summary>Clic réel, gauche ou droit (SendInput). Dispose relâche le bouton s'il est resté enfoncé.</summary>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsMouseClickSink : IClickSink, IDisposable
+public sealed class WindowsMouseClickSink(bool right = false) : IClickDevice
 {
     private bool _down;
 
-    public void Press(double timeMs) { Send(NativeMethods.MOUSEEVENTF_LEFTDOWN); _down = true; }
-    public void Release(double timeMs) { if (_down) { Send(NativeMethods.MOUSEEVENTF_LEFTUP); _down = false; } }
+    public void Press(double timeMs) { Send(right ? NativeMethods.MOUSEEVENTF_RIGHTDOWN : NativeMethods.MOUSEEVENTF_LEFTDOWN); _down = true; }
+    public void Release(double timeMs)
+    {
+        if (!_down) return;
+        Send(right ? NativeMethods.MOUSEEVENTF_RIGHTUP : NativeMethods.MOUSEEVENTF_LEFTUP);
+        _down = false;
+    }
     public void Dispose() => Release(0);
 
     private static void Send(uint flags) => InputSender.Send(new NativeMethods.INPUT
@@ -337,7 +344,7 @@ public sealed class WindowsMouseClickSink : IClickSink, IDisposable
 /// virtualKey : 0x5A pour Z. Dispose relâche la touche si elle est restée enfoncée.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsKeyClickSink : IClickSink, IDisposable
+public sealed class WindowsKeyClickSink : IClickDevice
 {
     private readonly ushort _scan;
     private bool _down;
@@ -364,6 +371,29 @@ public sealed class WindowsKeyClickSink : IClickSink, IDisposable
         type = NativeMethods.INPUT_KEYBOARD,
         u = new NativeMethods.InputUnion { ki = new NativeMethods.KEYBDINPUT { wScan = _scan, dwFlags = flags } },
     });
+}
+
+/// <summary>La sortie choisie dans les réglages : souris ou clavier, une seule touche ou en alterné.</summary>
+[SupportedOSPlatform("windows")]
+public static class ClickOutput
+{
+    /// <summary>keyOverride (console) : une seule touche imposée, sans alterner.</summary>
+    public static IClickDevice Create(AlphaSettings s, char? keyOverride = null)
+    {
+        if (keyOverride is char forced) return new WindowsKeyClickSink(forced);
+        if (s.OutputChar is not char k1)
+            return s.Alternate ? new AlternatingClickSink(new WindowsMouseClickSink(), new WindowsMouseClickSink(right: true))
+                : new WindowsMouseClickSink();
+        if (!s.Alternate || s.OutputChar2 is not char k2 || k2 == k1) return new WindowsKeyClickSink(k1);
+        return new AlternatingClickSink(new WindowsKeyClickSink(k1), new WindowsKeyClickSink(k2));
+    }
+
+    /// <summary>Description pour les logs et la console, ex. "touches W / X en alterné".</summary>
+    public static string Describe(AlphaSettings s, char? keyOverride = null) =>
+        keyOverride is char forced ? $"touche {forced}"
+        : s.OutputChar is not char k1 ? (s.Alternate ? "clics gauche / droit en alterné" : "clic gauche")
+        : s.Alternate && s.OutputChar2 is char k2 && k2 != k1 ? $"touches {k1} / {k2} en alterné"
+        : $"touche {k1}";
 }
 
 /// <summary>

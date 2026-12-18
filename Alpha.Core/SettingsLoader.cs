@@ -44,7 +44,9 @@ public static class SettingsLoader
         if (Math.Abs(s.ClockOffsetMs) > 200)
             throw new InvalidDataException("ClockOffsetMs doit rester entre -200 et 200.");
         if (s.OutputKey.Length > 1 || (s.OutputKey.Length == 1 && !char.IsAsciiLetterOrDigit(s.OutputKey[0])))
-            throw new InvalidDataException("OutputKey : vide (clic gauche) ou une lettre / un chiffre (ex. \"Z\").");
+            throw new InvalidDataException("OutputKey : vide (souris) ou une lettre / un chiffre (ex. \"W\").");
+        if (s.OutputKey2.Length != 1 || !char.IsAsciiLetterOrDigit(s.OutputKey2[0]))
+            throw new InvalidDataException("OutputKey2 : une lettre ou un chiffre (ex. \"X\").");
     }
 
     /// <summary>Charge le fichier, ou le crée avec les valeurs par défaut s'il manque.</summary>

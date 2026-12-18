@@ -261,9 +261,7 @@ sealed partial class MainForm : Form
                 ChooseTosu();
                 break;
             case "output":
-                if (message.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String
-                    && key.GetString() is "" or "Z" or "X")
-                    SetOutput(key.GetString()!);
+                SetOutput(message);
                 break;
             case "resetLatency":
                 ResetLatency();
@@ -321,16 +319,36 @@ sealed partial class MainForm : Form
         RequestDiagnostic();
     }
 
-    private void SetOutput(string key)
+    /// <summary>Première touche choisie : gardée quand on passe à la souris, pour la retrouver au retour au clavier.</summary>
+    private string? _key1;
+
+    /// <summary>Message de la page : { mouse, key1, key2, alternate }. Touches : une lettre ou un chiffre.</summary>
+    private void SetOutput(JsonElement m)
     {
-        if (_store.Current.OutputKey.Equals(key, StringComparison.OrdinalIgnoreCase)) return;
-        if (_store.Update(s => s with { OutputKey = key }) is string error)
+        static string? Key(JsonElement m, string name) =>
+            m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
+            && v.GetString() is { Length: 1 } k && char.IsAsciiLetterOrDigit(k[0]) ? k.ToUpperInvariant() : null;
+        static bool? Flag(JsonElement m, string name) =>
+            m.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
+
+        var current = _store.Current;
+        var key1 = Key(m, "key1") ?? CurrentKey1(current);
+        var key2 = Key(m, "key2") ?? current.OutputKey2.ToUpperInvariant();
+        bool mouse = Flag(m, "mouse") ?? current.OutputKey.Length == 0;
+        bool alternate = Flag(m, "alternate") ?? current.Alternate;
+        _key1 = key1;
+
+        var next = current with { OutputKey = mouse ? "" : key1, OutputKey2 = key2, Alternate = alternate };
+        if (next == current) return;
+        if (_store.Update(_ => next) is string error)
         {
             Log($"Réglage non enregistré : {error}");
             return;
         }
-        Log($"Sortie : {(key.Length == 0 ? "clic gauche" : $"touche {key}")} (à partir de la prochaine partie).");
+        Log($"Sortie : {ClickOutput.Describe(next)} (à partir de la prochaine partie).");
     }
+
+    private string CurrentKey1(AlphaSettings s) => s.OutputKey.Length == 1 ? s.OutputKey.ToUpperInvariant() : _key1 ?? "Z";
 
     private void ResetLatency()
     {
@@ -431,7 +449,14 @@ sealed partial class MainForm : Form
             game = BuildGame(player),
             latency = Math.Round(player.Current?.AdjustMs ?? settings.ClockOffsetMs, 1),
             canResetLatency = phase != AlphaPhase.Playing && settings.ClockOffsetMs != 0,
-            output = settings.OutputKey.ToUpperInvariant(),
+            output = new
+            {
+                mouse = settings.OutputKey.Length == 0,
+                key1 = CurrentKey1(settings),
+                key2 = settings.OutputKey2.ToUpperInvariant(),
+                alternate = settings.Alternate,
+                text = ClickOutput.Describe(settings),
+            },
             launchOsu = settings.LaunchOsu,
             tosuPath = _tosuExe is null ? "introuvable"
                 : _tosuExe.StartsWith(_baseDir, StringComparison.OrdinalIgnoreCase) ? "installé avec Alpha"
