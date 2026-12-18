@@ -412,6 +412,14 @@ body[data-on="false"] .hero-glow { opacity: .15; }
 .seg input:checked + span { color: var(--text); }
 .seg input:focus-visible + span { outline: 2px solid var(--mauve); outline-offset: 6px; border-radius: 6px; }
 .note { margin: 14px 0 0; color: var(--faint); font-size: 12px; }
+/* RIG 1 : curseur aux couleurs d'Alpha (partie remplie en mauve, --p = valeur en %) */
+.rig1 span { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.rig1 output { min-width: 3.2em; text-align: right; color: var(--mauve); font-variant-numeric: tabular-nums; font-size: 13px; }
+.rig1 input[type=range] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 99px; cursor: pointer; outline: none;
+  background: linear-gradient(90deg, var(--mauve-3), var(--mauve) var(--p, 0%), var(--line-hi) var(--p, 0%)); }
+.rig1 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--grad); box-shadow: 0 0 0 3px rgba(235, 166, 223, .18), 0 2px 8px rgba(0, 0, 0, .5); transition: transform .2s var(--spring), box-shadow .2s; }
+.rig1 input[type=range]:hover::-webkit-slider-thumb, .rig1 input[type=range]:focus-visible::-webkit-slider-thumb { transform: scale(1.15); box-shadow: 0 0 0 5px rgba(235, 166, 223, .22), 0 2px 8px rgba(0, 0, 0, .5); }
 
 /* Touches de frappe : clic sur une case, puis la touche voulue. */
 .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
@@ -1278,7 +1286,7 @@ function drawOutput(o) {
   setText($("mode-single"), o.mouse ? "Clic gauche" : "Une touche");
   setText($("mode-alt"), o.mouse ? "Gauche + droit" : "Alterner");
   const rig = $("rig1");
-  if (rig && document.activeElement !== rig) { rig.value = o.rig1 ?? 0; setText($("rig1-val"), `${o.rig1 ?? 0} %`); }
+  if (rig && document.activeElement !== rig) { rig.value = o.rig1 ?? 0; rig.style.setProperty("--p", `${o.rig1 ?? 0}%`); setText($("rig1-val"), `${o.rig1 ?? 0} %`); }
   setText($("output-note"), listening ? "Appuie sur une lettre ou un chiffre (Échap pour annuler)."
     : o.mouse ? "Pris en compte à partir de la prochaine partie."
     : "Mets les mêmes touches que dans osu! (Réglages > Entrée > Raccourcis > osu!). Pris en compte à la prochaine partie.");
@@ -1510,6 +1518,7 @@ for (const r of document.querySelectorAll('input[name="device"]'))
 $("rig1").addEventListener("input", e => {
   const v = Number(e.target.value);
   output = Object.assign({}, output, { rig1: v });
+  e.target.style.setProperty("--p", `${v}%`);
   setText($("rig1-val"), `${v} %`);
   send("rig1", { strength: v });
 });
