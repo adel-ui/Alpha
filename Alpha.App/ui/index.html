@@ -2,681 +2,801 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alpha</title>
+<!-- Remplacé par les polices intégrées quand la page est affichée par Alpha (voir MainForm.LoadPage). -->
+<link rel="stylesheet" href="fonts.css">
 <style>
+/* ================================================================ base */
 :root {
-  color-scheme: dark;
-  --bg: #05080f;
-  --text: #eef2ff;
-  --muted: #8d96b0;
-  --faint: #626b85;
-  --line: rgb(255 255 255 / .075);
-  --line-strong: rgb(255 255 255 / .14);
-  --blue: #4f8bff;
-  --blue-deep: #2f63e6;
-  --cyan: #59d4ff;
-  --violet: #8f74ff;
-  --violet-deep: #6e4fe8;
-  --orange: #ff8a3d;
-  --amber: #ffbd4a;
-  --green: #36e2a0;
-  --red: #ff5c70;
+  --bg: #0b090c;
+  --frame-a: #2b2229;
+  --frame-b: #171317;
+  --side: #09080a;
+  --card: rgba(11, 9, 12, .86);
+  --card-hi: rgba(26, 21, 26, .9);
+  --line: rgba(255, 255, 255, .07);
+  --line-hi: rgba(255, 255, 255, .14);
+  --pill-line: rgba(255, 255, 255, .42);
+  --text: #f5eff4;
+  --muted: #a69da5;
+  --faint: #6e666d;
+  --mauve: #dcb0d4;
+  --mauve-2: #b17fa8;
+  --mauve-3: #7b5375;
+  --mauve-4: #3e2b3b;
+  --grad: linear-gradient(135deg, #f0cfe8 0%, #c08fb7 45%, #7b5375 100%);
+  --grad-pill: linear-gradient(90deg, #8a5f83 0%, #4b3348 100%);
+  --ok: #92dcb1;
+  --warn: #f3c88e;
+  --bad: #f29a9a;
+  --off: #7d757c;
   --radius: 22px;
-  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  font-size: 14px;
-  line-height: 1.4;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --spring: cubic-bezier(.34, 1.4, .64, 1);
+  color-scheme: dark;
 }
-
 * { box-sizing: border-box; }
-[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
-
 body {
-  background:
-    radial-gradient(900px 620px at 102% -10%, rgb(48 104 255 / .40), transparent 62%),
-    radial-gradient(620px 520px at 106% 64%, rgb(255 118 38 / .24), transparent 60%),
-    radial-gradient(760px 560px at -8% 112%, rgb(108 76 255 / .16), transparent 60%),
-    var(--bg);
+  font: 400 14px/1.45 "Poppins", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   color: var(--text);
+  background: var(--bg);
   overflow: hidden;
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--mauve); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-button { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.sr-only {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip-path: inset(50%); white-space: nowrap;
+/* Lueurs d'ambiance : elles s'éteignent doucement quand Alpha est coupé. */
+.ambient { position: absolute; inset: 8px; border-radius: 28px; z-index: -1; pointer-events: none; overflow: hidden; transition: opacity 1.2s var(--ease), filter 1.2s var(--ease); }
+.ambient i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .5; animation: drift 22s ease-in-out infinite alternate; }
+.ambient i:nth-child(1) { width: 620px; height: 620px; left: -160px; bottom: -260px; background: #8a4f7f; }
+.ambient i:nth-child(2) { width: 520px; height: 520px; right: -180px; top: -220px; background: #5c3a57; animation-delay: -9s; }
+.ambient i:nth-child(3) { width: 360px; height: 360px; right: 18%; bottom: -200px; background: #6d4a3f; opacity: .35; animation-delay: -15s; }
+body[data-on="false"] .ambient { opacity: .35; filter: saturate(0); }
+@keyframes drift { to { transform: translate(60px, -40px) scale(1.12); } }
+
+/* ================================================================ cadre */
+.frame {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 228px 1fr;
+  gap: 16px;
+  padding: 14px;
+  isolation: isolate;
 }
-svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-
-/* ------------------------------------------------------------------ cadre */
-.app { display: grid; grid-template-columns: auto 1fr; height: 100vh; }
-
-.rail {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  width: 68px; margin: 14px 0 14px 14px; padding: 16px 0 14px;
-  border: 1px solid var(--line); border-radius: 26px;
-  background: linear-gradient(180deg, rgb(255 255 255 / .05), rgb(255 255 255 / .015));
+.frame::before {
+  content: ""; position: absolute; inset: 8px; border-radius: 28px; z-index: -2;
+  background:
+    radial-gradient(900px 420px at 70% -10%, rgba(220, 176, 212, .10), transparent 60%),
+    linear-gradient(165deg, var(--frame-a) 0%, var(--frame-b) 60%, #110e11 100%);
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
 }
+
+/* ================================================================ barre latérale */
+.side {
+  display: flex; flex-direction: column;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px 14px 14px;
+  min-height: 0;
+  animation: side-in .8s var(--ease) both;
+}
+@keyframes side-in { from { opacity: 0; transform: translateX(-18px); } }
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 26px; font-weight: 600; font-size: 19px; letter-spacing: .2px; }
 .logo {
-  width: 42px; height: 42px; margin-bottom: 18px; border-radius: 14px;
-  display: grid; place-items: center;
-  font: 600 25px/1 var(--display); color: #fff;
-  background: linear-gradient(135deg in oklab, var(--blue), var(--violet));
-  box-shadow: 0 10px 26px -8px rgb(79 139 255 / .85), inset 0 1px 0 rgb(255 255 255 / .35);
+  width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--grad); color: #2a1a27; font-size: 22px; font-weight: 600;
+  box-shadow: 0 8px 24px rgba(192, 143, 183, .35);
 }
-.rail nav, .rail-end { display: flex; flex-direction: column; gap: 8px; }
-.rail-end { margin-top: auto; }
-.rail-btn {
-  position: relative; width: 44px; height: 44px; padding: 0;
-  display: grid; place-items: center;
-  border-radius: 14px; border: 1px solid transparent; background: transparent;
-  color: var(--muted); cursor: pointer;
-  transition: background-color .2s, color .2s, box-shadow .2s;
-}
-.rail-btn svg.i { width: 20px; height: 20px; }
-.rail-btn:hover { background: rgb(255 255 255 / .06); color: var(--text); }
-.rail-btn.is-active {
-  color: #fff; border-color: rgb(79 139 255 / .35);
-  background: linear-gradient(180deg, rgb(79 139 255 / .28), rgb(79 139 255 / .08));
-  box-shadow: 0 0 26px -6px rgb(79 139 255 / .85);
-}
-.rail-btn::after {
-  content: attr(data-tip);
-  position: absolute; left: calc(100% + 12px); top: 50%; translate: 0 -50%;
-  padding: 6px 10px; border-radius: 10px; white-space: nowrap;
-  background: #10172a; border: 1px solid var(--line-strong);
-  color: var(--text); font-size: 12px; font-weight: 500;
-  opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 20;
-}
-.rail-btn:hover::after, .rail-btn:focus-visible::after { opacity: 1; }
-.power[data-on="true"] {
-  color: var(--green); border-color: rgb(54 226 160 / .3);
-  box-shadow: 0 0 22px -6px rgb(54 226 160 / .7);
-}
-.power[data-on="false"] {
-  color: var(--orange); border-color: rgb(255 138 61 / .35);
-  box-shadow: 0 0 22px -6px rgb(255 138 61 / .7);
-}
-
-main {
-  overflow: auto; padding: 12px 14px 14px 14px;
-  display: grid; gap: 12px;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: auto auto minmax(206px, 1fr);
-  scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .14) transparent;
-}
-
-/* ------------------------------------------------------------------ cartes */
-.card {
-  position: relative; min-width: 0;
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 16px 18px;
-  border-radius: var(--radius); border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgb(255 255 255 / .06), rgb(255 255 255 / .018));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 26px 50px -30px rgb(0 0 0 / .9);
-}
-.card.flash { animation: flash 1.1s ease-out; }
-@keyframes flash {
-  0% { box-shadow: 0 0 0 2px rgb(89 212 255 / .9), 0 0 40px -6px rgb(89 212 255 / .7); }
-  100% { box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 26px 50px -30px rgb(0 0 0 / .9); }
-}
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
-.card-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; font-weight: 600; }
-.chip {
-  width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
-  background: rgb(255 255 255 / .06); border: 1px solid var(--line); color: var(--cyan);
-}
-.chip svg.i { width: 16px; height: 16px; }
-.chip.orange { color: var(--orange); }
-.chip.violet { color: var(--violet); }
-.meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  height: 40px; padding: 0 16px; border-radius: 13px;
-  border: 1px solid var(--line-strong); background: rgb(255 255 255 / .06);
-  color: var(--text); font-weight: 600; cursor: pointer;
-  transition: background-color .2s, box-shadow .2s, translate .1s, opacity .2s;
-}
-.btn:hover { background: rgb(255 255 255 / .1); }
-.btn:active { translate: 0 1px; }
-.btn:disabled { opacity: .4; cursor: default; translate: none; }
-.btn-primary {
-  border-color: transparent; color: #fff;
-  background: linear-gradient(135deg in oklab, var(--blue-deep), var(--violet-deep));
-  box-shadow: 0 12px 26px -12px rgb(79 139 255 / .95), inset 0 1px 0 rgb(255 255 255 / .25);
-}
-.btn-primary:hover { background: linear-gradient(135deg in oklab, #3a6ef0, #7a5cf0); }
-.btn-orange {
-  border-color: transparent; color: #1c0e04;
-  background: linear-gradient(135deg in oklab, #ffa35a, #ff6a2b);
-  box-shadow: 0 12px 26px -12px rgb(255 122 50 / .95), inset 0 1px 0 rgb(255 255 255 / .35);
-}
-.btn-orange:hover { background: linear-gradient(135deg in oklab, #ffb070, #ff7a3d); }
-.btn-sm { height: 30px; padding: 0 12px; border-radius: 10px; font-size: 12.5px; }
-.btn-block { width: 100%; }
-
-kbd {
-  display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 7px;
-  font: 600 11px/1 "Segoe UI", sans-serif; color: var(--text);
-  border-radius: 7px; background: rgb(255 255 255 / .08);
-  border: 1px solid var(--line-strong); border-bottom-width: 2px;
-}
-.btn-primary kbd, .btn-orange kbd { background: rgb(255 255 255 / .2); border-color: rgb(255 255 255 / .3); color: inherit; }
-
-.state {
-  --c: var(--muted);
-  font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
-  color: var(--c);
-  background: color-mix(in oklab, var(--c) 14%, transparent);
-  border: 1px solid color-mix(in oklab, var(--c) 32%, transparent);
-}
-
-.dot {
-  width: 8px; height: 8px; border-radius: 50%; flex: none;
-  background: var(--c, var(--muted)); box-shadow: 0 0 10px var(--c, transparent);
-}
-.dot.pulse { animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--c) 18%, transparent), 0 0 14px var(--c); } }
-
-/* ------------------------------------------------------------------ accueil */
-.hero { grid-column: span 8; overflow: clip; padding-bottom: 16px; }
-.hero::before {
-  content: ""; position: absolute; inset: auto -10% -55% 25%; height: 90%;
-  background: radial-gradient(closest-side, rgb(79 139 255 / .22), transparent);
+.nav { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.nav-pill {
+  position: absolute; left: 0; right: 0; top: 0; height: 46px; border-radius: 14px;
+  background: linear-gradient(90deg, rgba(160, 112, 152, .55), rgba(92, 58, 87, .25) 70%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(220, 176, 212, .16);
+  transition: transform .55s var(--spring), height .3s var(--ease);
   pointer-events: none;
 }
-.hero-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.eyebrow {
-  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px;
-  padding: 4px 11px 4px 9px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; color: var(--c, var(--muted));
-  background: color-mix(in oklab, var(--c, #fff) 10%, transparent);
-  border: 1px solid color-mix(in oklab, var(--c, #fff) 26%, transparent);
+.nav button {
+  position: relative; display: flex; align-items: center; gap: 13px;
+  height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: none;
+  color: var(--muted); font-size: 14.5px; text-align: left;
+  transition: color .25s;
 }
-h1 { margin: 0; font: 600 30px/1.15 var(--display); letter-spacing: -.01em; }
-h1 .name {
-  background: linear-gradient(90deg in oklab, #ffffff, #a8c2ff);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+.nav button:hover { color: var(--text); }
+.nav button.is-active { color: var(--text); }
+.nav button.is-active svg.i, .nav button.is-active .glyph { color: var(--mauve); }
+.nav .glyph { width: 20px; text-align: center; font-size: 19px; line-height: 1; font-weight: 500; }
+.badge {
+  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  display: grid; place-items: center; font-size: 11.5px; font-weight: 600;
+  background: var(--warn); color: #2b1d0c;
+  animation: pop .5s var(--spring);
 }
-.lead { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
-.banner {
-  grid-column: 1 / -1; display: flex; align-items: center; gap: 12px;
-  padding: 12px 16px; border-radius: 16px;
-  font-size: 12.5px; color: #ffd7dc;
-  background: linear-gradient(90deg, rgb(255 92 112 / .2), rgb(255 92 112 / .08));
-  border: 1px solid rgb(255 92 112 / .4);
-  box-shadow: 0 0 30px -12px rgb(255 92 112 / .8);
+.badge.bad { background: var(--bad); color: #2b0f0f; }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+
+/* Bouton marche / arrêt du menu */
+.power {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  width: 100%; padding: 10px 12px 10px 10px; border-radius: 18px;
+  border: 1px solid var(--line-hi); background: rgba(255, 255, 255, .03);
+  text-align: left; overflow: hidden;
+  transition: border-color .4s, background .4s, transform .2s var(--ease);
 }
-.banner svg.i { width: 20px; height: 20px; color: var(--red); }
-.banner p { margin: 0; }
-main:has(> .banner:not([hidden])) { grid-template-rows: auto auto auto minmax(206px, 1fr); }
+.power:hover { background: rgba(255, 255, 255, .05); }
+.power:active { transform: scale(.97); }
+.power-orb {
+  position: relative; width: 42px; height: 42px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; color: #6b636a; background: #18151a;
+  transition: color .5s, background .5s, box-shadow .5s;
+}
+.power-text { display: flex; flex-direction: column; min-width: 0; white-space: nowrap; }
+.power-text b { font-weight: 500; font-size: 14.5px; }
+.power-text small { color: var(--muted); font-size: 11.5px; }
+.power[data-on="true"] { border-color: rgba(220, 176, 212, .35); background: linear-gradient(120deg, rgba(160, 112, 152, .22), rgba(255, 255, 255, .02)); }
+.power[data-on="true"] .power-orb { color: #2a1a27; background: var(--grad); box-shadow: 0 0 0 4px rgba(220, 176, 212, .12), 0 0 24px rgba(220, 176, 212, .55); animation: breathe 3.2s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px rgba(220, 176, 212, .06), 0 0 34px rgba(220, 176, 212, .75); } }
+.burst { position: absolute; left: 31px; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; pointer-events: none; border: 2px solid var(--mauve); animation: burst .7s var(--ease) forwards; }
+@keyframes burst { from { opacity: .9; transform: scale(.6); } to { opacity: 0; transform: scale(3.2); } }
+.side-meta { text-align: center; color: var(--faint); font-size: 11px; }
+
+/* ================================================================ zone principale */
+main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.top { display: flex; align-items: flex-start; gap: 18px; padding: 10px 6px 18px 4px; animation: fade-up .7s var(--ease) both; }
+.top h1 { margin: 0; font-weight: 500; font-size: 30px; letter-spacing: -.2px; line-height: 1.2; }
+.top h1 .name { color: var(--mauve); }
+.top p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; max-width: 560px; }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
+.phase {
+  display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px;
+  border-radius: 20px; background: #0c0a0d; border: 1px solid var(--line-hi);
+  font-weight: 500; font-size: 13px; color: var(--text);
+}
+.phase i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--off)); box-shadow: 0 0 10px var(--c, transparent); transition: background .4s; }
+.phase i.pulse { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px transparent, 0 0 18px var(--c); transform: scale(1.25); } }
+.clock { height: 40px; padding: 0 16px; border-radius: 20px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line-hi); color: var(--muted); font-size: 13px; }
+.clock b { color: var(--text); font-weight: 500; }
+
+.alert {
+  display: flex; gap: 12px; align-items: flex-start; margin: 0 4px 16px; padding: 14px 16px; border-radius: 16px;
+  background: rgba(242, 154, 154, .1); border: 1px solid rgba(242, 154, 154, .3); color: #ffd9d9; font-size: 13px;
+  animation: fade-up .5s var(--ease) both;
+}
+.alert svg { color: var(--bad); margin-top: 1px; }
+
+.pages { position: relative; flex: 1; min-height: 0; }
+.page {
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
+  padding: 2px 4px 6px; display: none;
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .12) transparent;
+}
+.page.is-active { display: block; }
+.page.enter > * > .card, .page.enter > .card, .page.enter .report-col > .card, .page.enter > .dash-tools, .page.enter .stagger > * { animation: card-in .7s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.page.enter .orb-wrap { animation: orb-in 1s var(--spring) both; }
+.page.enter .alpha-state { animation: fade-up .7s .12s var(--ease) both; }
+@keyframes orb-in { from { opacity: 0; transform: scale(.7) rotate(-40deg); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(16px) scale(.985); } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+
+/* ================================================================ cartes */
+.grid { display: grid; gap: 16px; }
+.card {
+  position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 20px 22px; min-width: 0; overflow: hidden;
+  transition: border-color .3s, transform .35s var(--ease), box-shadow .35s;
+}
+.card:hover { border-color: var(--line-hi); }
+.card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; min-height: 36px; }
+.card-head h2 { margin: 0; font-size: 17px; font-weight: 500; letter-spacing: .1px; }
+.card-head .meta { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+.card-head .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.muted { color: var(--muted); }
+
+/* Boutons « pilule », comme la référence */
 .pill {
-  display: inline-flex; align-items: center; gap: 8px; flex: none;
-  padding: 8px 14px; border-radius: 999px;
-  background: rgb(255 255 255 / .06); border: 1px solid var(--line);
-  font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 36px; padding: 0 18px; border-radius: 18px;
+  border: 1px solid var(--pill-line); background: transparent; color: var(--text);
+  font-size: 13.5px; white-space: nowrap;
+  transition: background .25s, border-color .25s, transform .15s var(--ease), opacity .25s;
 }
-.pill svg.i { width: 16px; height: 16px; color: var(--cyan); }
-.pill .sub { color: var(--muted); font-weight: 500; }
+.pill:hover { background: rgba(255, 255, 255, .06); }
+.pill:active { transform: scale(.96); }
+.pill:disabled { opacity: .38; pointer-events: none; }
+.pill.sm { height: 30px; padding: 0 13px; font-size: 12.5px; }
+.pill.filled { border-color: transparent; background: var(--grad-pill); box-shadow: inset 0 0 0 1px rgba(220, 176, 212, .2); }
+.pill.glow { border-color: transparent; background: linear-gradient(180deg, #d9a9cf, #9d6b95); color: #241622; font-weight: 500; box-shadow: 0 10px 30px rgba(196, 140, 186, .35); }
+.pill.glow:hover { background: linear-gradient(180deg, #e7bede, #aa77a2); }
+.round { width: 36px; padding: 0; }
+.pills { display: inline-flex; gap: 6px; }
 
-.hero-body { position: relative; flex: 1; display: grid; grid-template-columns: 168px 1fr; gap: 18px; min-height: 128px; }
-.hero-stats { margin: 0; display: grid; align-content: end; gap: 12px; }
-.hero-stats div { padding-left: 12px; border-left: 2px solid var(--line-strong); }
-.hero-stats div:first-child { border-left-color: var(--cyan); }
-.hero-stats dt { font-size: 11.5px; color: var(--muted); }
-.hero-stats dd { margin: 2px 0 0; font: 600 20px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--off)); flex: none; }
+.tag { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 13px; font-size: 12px; font-weight: 500; color: var(--c, var(--muted)); background: color-mix(in srgb, var(--c, var(--off)) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c, var(--off)) 30%, transparent); white-space: nowrap; transition: color .4s, background .4s; }
+.chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 11.5px; color: var(--mauve); background: rgba(220, 176, 212, .1); border: 1px solid rgba(220, 176, 212, .2); }
+.ico { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: #1a161b; border: 1px solid var(--line); color: var(--c, var(--muted)); flex: none; font-weight: 600; font-size: 17px; transition: color .4s; }
 
-.chart-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.chart-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; color: var(--muted); }
-.chart-title > span:first-child { flex: none; }
-.chart-title strong { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tag {
-  flex: none; padding: 2px 8px; border-radius: 7px; font-size: 11px; font-weight: 700; letter-spacing: .02em;
-  color: var(--violet); background: rgb(143 116 255 / .14); border: 1px solid rgb(143 116 255 / .3);
-}
-.chart { position: relative; flex: 1; min-height: 110px; }
-.chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.chart .zero { stroke: rgb(255 255 255 / .16); stroke-width: 1; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
-.chart .grid { stroke: rgb(255 255 255 / .05); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.chart .line { fill: none; stroke: url(#g-line); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.chart .area { fill: url(#g-area); }
-.axis { position: absolute; left: 0; font-size: 11px; color: var(--faint); pointer-events: none; }
-.axis.top { top: 0; } .axis.bottom { bottom: 0; }
-.marker {
-  position: absolute; width: 11px; height: 11px; border-radius: 50%; translate: -50% -50%;
-  background: #fff; box-shadow: 0 0 0 4px rgb(89 212 255 / .25), 0 0 18px rgb(89 212 255 / .95);
-  transition: left .3s, top .3s;
-}
-.marker-tip {
-  position: absolute; translate: calc(-100% + 14px) calc(-100% - 16px);
-  padding: 4px 9px; border-radius: 9px; white-space: nowrap;
-  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
-  background: rgb(16 23 42 / .92); border: 1px solid var(--line-strong);
-  transition: left .3s, top .3s;
-}
-.chart-empty {
-  position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center;
-  padding: 0 24px; font-size: 12.5px; color: var(--muted);
-}
+/* ================================================================ Accueil */
+.home { grid-template-columns: 1.1fr 1fr; grid-template-rows: auto minmax(250px, 1fr); min-height: 100%; }
+.home > .card { display: flex; flex-direction: column; }
+#trend-body { flex: 1; display: flex; flex-direction: column; }
+#trend-body .spark { flex: 1; min-height: 80px; }
 
-/* ------------------------------------------------------------------ système */
-.system { grid-column: span 4; }
-.status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.status-list li {
-  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px;
-  padding: 7px 10px 7px 7px; border-radius: 15px;
-  background: rgb(255 255 255 / .03); border: 1px solid var(--line);
-}
-.status-list .ico {
-  width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
-  color: var(--c); background: color-mix(in oklab, var(--c) 12%, transparent);
-  font: 600 18px/1 var(--display);
-}
-.status-list b { display: block; font-size: 13px; font-weight: 600; }
-.status-list small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status-list .end { display: flex; align-items: center; gap: 8px; }
-.system .btn-block { margin-top: auto; }
+.hero { display: flex; flex-direction: column; min-height: 290px; padding: 26px 26px 24px; }
+.hero .hero-title { margin: 22px 0 6px; font-size: 30px; font-weight: 500; letter-spacing: -.3px; }
+.hero p { margin: 0; color: var(--muted); max-width: 380px; }
+.hero .actions { margin-top: auto; display: flex; gap: 10px; position: relative; z-index: 1; padding-top: 22px; }
+.hero-glow { position: absolute; left: 50%; bottom: -170px; width: 420px; height: 260px; margin-left: -210px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(236, 196, 226, .55), rgba(176, 120, 168, .25) 55%, transparent);
+  filter: blur(6px); transition: opacity 1s var(--ease); animation: glow 5s ease-in-out infinite; }
+.hero-glow::before { content: ""; position: absolute; inset: 30px 40px; border-radius: 50%; border-top: 1.5px solid rgba(255, 230, 250, .55); filter: blur(1px); }
+body[data-on="false"] .hero-glow { opacity: .15; }
+@keyframes glow { 50% { transform: scale(1.08); opacity: .8; } }
 
-/* ------------------------------------------------------------------ anneaux */
-.ring { position: relative; width: 116px; aspect-ratio: 1; flex: none; }
-.ring svg { width: 100%; height: 100%; overflow: visible; }
-.ring .track { fill: none; stroke: rgb(255 255 255 / .07); stroke-width: 10; }
-.ring .value {
-  fill: none; stroke-width: 10; stroke-linecap: round;
-  transform: rotate(-90deg); transform-origin: 60px 60px;
-  transition: stroke-dashoffset .7s cubic-bezier(.2, .8, .2, 1);
-}
-.ring-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.ring-label strong { font: 600 27px/1 var(--display); font-variant-numeric: tabular-nums; }
-.ring-label span { margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.big { font-size: 46px; font-weight: 500; letter-spacing: -1px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.big small { font-size: 22px; color: var(--muted); font-weight: 400; margin-left: 4px; letter-spacing: 0; }
+.game-map { margin: 2px 0 14px; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { height: 8px; border-radius: 4px; background: #221d23; overflow: hidden; display: flex; margin: 18px 0 16px; }
+.bar span { height: 100%; transition: width .9s var(--ease); }
+.bar .b-hit { background: linear-gradient(90deg, #8a5f83, var(--mauve)); }
+.bar .b-miss { background: var(--bad); }
+.minis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mini { padding: 12px 14px; border-radius: 15px; background: #141115; border: 1px solid var(--line); }
+.mini span { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.mini b { display: block; margin-top: 2px; font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); --c: var(--ok); animation: pulse 1.4s ease-in-out infinite; }
 
-/* ------------------------------------------------------------------ partie */
-.game { grid-column: span 4; }
-.game-body { display: flex; align-items: center; gap: 22px; flex: 1; }
-.kv { margin: 0; display: grid; gap: 10px; flex: 1; min-width: 0; }
-.kv div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-.kv div:last-child { border-bottom: 0; padding-bottom: 0; }
-.kv dt { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-.kv dd { margin: 0; font: 600 18px/1 var(--display); font-variant-numeric: tabular-nums; }
-.progress { height: 6px; border-radius: 99px; background: rgb(255 255 255 / .06); overflow: hidden; }
-.progress span {
-  display: block; height: 100%; width: calc(var(--p, 0) * 100%); border-radius: inherit;
-  background: linear-gradient(90deg in oklab, var(--blue), var(--cyan));
-  box-shadow: 0 0 12px rgb(89 212 255 / .8);
-  transition: width .4s;
-}
-.foot { margin: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--line); }
+.rows li:first-child { border-top: 0; padding-top: 2px; }
+.rows .txt { min-width: 0; flex: 1; }
+.rows b { display: block; font-weight: 500; }
+.rows small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows .end { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; text-align: right; }
 
-/* ------------------------------------------------------------------ latence */
-.latency { grid-column: span 4; }
-.lat-body { display: flex; align-items: center; gap: 20px; flex: 1; }
-.lat-side { display: grid; gap: 10px; min-width: 0; font-size: 12.5px; color: var(--muted); }
-.lat-side p { margin: 0; }
-.keyline { display: flex; align-items: center; gap: 8px; color: var(--text); }
-.dial .track { stroke: url(#g-orange-soft); }
-.dial .arc { fill: none; stroke: url(#g-orange); stroke-width: 10; stroke-linecap: round; }
-.dial .tick { stroke: rgb(255 255 255 / .28); stroke-width: 2; stroke-linecap: round; }
-.dial .knob { fill: #fff; }
+.spark { position: relative; height: 92px; margin: 6px -4px 0; }
+.spark svg { width: 100%; height: 100%; overflow: visible; }
+.trend-num { display: flex; align-items: baseline; gap: 10px; }
+.trend-num .delta { font-size: 13px; color: var(--muted); }
 
-/* ------------------------------------------------------------------ réglages */
-.settings { grid-column: span 4; gap: 12px; }
-.seg { border: 0; margin: 0; padding: 0; min-width: 0; }
-.seg legend { padding: 0; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
-.seg-track {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px;
-  border-radius: 14px; background: rgb(0 0 0 / .28); border: 1px solid var(--line);
-}
-.seg label { position: relative; }
-.seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.seg span {
-  display: grid; place-items: center; height: 34px; border-radius: 10px;
-  font-size: 12.5px; font-weight: 600; color: var(--muted);
-  transition: background-color .2s, color .2s, box-shadow .2s;
-}
-.seg label:hover span { color: var(--text); }
-.seg input:checked + span {
-  color: #fff;
-  background: linear-gradient(135deg in oklab, var(--blue-deep), var(--violet-deep));
-  box-shadow: 0 8px 18px -10px rgb(79 139 255 / .95);
-}
-.seg input:focus-visible + span { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 8px 12px; border-radius: 14px; background: rgb(255 255 255 / .03); border: 1px solid var(--line);
-}
-.row > span { min-width: 0; }
-.row b { display: block; font-size: 13px; font-weight: 600; }
-.row small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-label.row { cursor: pointer; }
-input.switch {
-  appearance: none; position: relative; flex: none; margin: 0; cursor: pointer;
-  width: 44px; height: 26px; border-radius: 99px;
-  background: rgb(255 255 255 / .12); border: 1px solid var(--line-strong);
-  transition: background-color .2s, border-color .2s;
-}
-input.switch::before {
-  content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
-  background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .45); transition: translate .2s;
-}
-input.switch:checked { background: linear-gradient(135deg in oklab, var(--blue-deep), var(--violet-deep)); border-color: transparent; }
-input.switch:checked::before { translate: 18px 0; }
+.empty { display: grid; place-items: center; text-align: center; gap: 6px; color: var(--muted); padding: 26px 10px; font-size: 13px; }
+.empty .ico { --c: var(--mauve); margin-bottom: 4px; }
 
-/* ------------------------------------------------------------------ historique */
-.history { grid-column: span 7; }
-.bars { position: relative; flex: 1; display: flex; gap: 10px; min-height: 120px; padding-top: 6px; }
-.bars::before {
-  content: ""; position: absolute; inset: 6px 0 24px 0; pointer-events: none;
-  background: linear-gradient(to bottom, var(--line) 1px, transparent 1px) 0 0 / 100% 50%;
-  border-bottom: 1px solid var(--line);
-}
-.bar { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.bar .col { position: relative; flex: 1; width: 100%; max-width: 34px; display: flex; align-items: flex-end; }
-.bar .fill {
-  position: relative; width: 100%; height: max(4px, calc(var(--v) * 100%)); border-radius: 10px;
-  background: linear-gradient(180deg in oklab, var(--cyan), var(--blue) 55%, rgb(79 139 255 / .18));
-  box-shadow: 0 0 20px -6px rgb(79 139 255 / .9);
-  transition: height .6s cubic-bezier(.2, .8, .2, 1);
-}
-.bar.last .fill { background: linear-gradient(180deg in oklab, #ffffff, var(--cyan) 22%, var(--blue) 70%, rgb(79 139 255 / .25)); }
-.bar.low .fill { background: linear-gradient(180deg in oklab, var(--amber), var(--orange) 55%, rgb(255 138 61 / .18)); box-shadow: 0 0 20px -6px rgb(255 138 61 / .9); }
-.bar .lbl { font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bar .tip {
-  position: absolute; bottom: calc(100% + 10px); left: 50%; translate: -50% 0; z-index: 5;
-  padding: 7px 10px; border-radius: 10px; white-space: nowrap; text-align: left;
-  font-size: 12px; background: rgb(16 23 42 / .96); border: 1px solid var(--line-strong);
-  box-shadow: 0 12px 30px -12px rgb(0 0 0 / .9);
-  opacity: 0; pointer-events: none; transition: opacity .15s;
-}
-.bar .tip b { display: block; font-size: 13px; }
-.bar .tip span { color: var(--muted); }
-.bar:nth-last-child(-n+3) .tip { left: auto; right: 0; translate: 0 0; }
-.bar:nth-child(-n+2) .tip { left: 0; translate: 0 0; }
-.bar:hover .tip { opacity: 1; }
-.empty { margin: auto; color: var(--muted); font-size: 12.5px; text-align: center; }
+/* ================================================================ Dashboard */
+.dash-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; animation: fade-up .6s var(--ease) both; }
+.dash-tools .hint { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+.tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
+.tile { padding: 18px 20px; }
+.tile .lbl { color: var(--muted); font-size: 12.5px; display: flex; align-items: center; gap: 8px; }
+.tile .val { margin-top: 8px; font-size: 30px; font-weight: 500; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.tile .sub { color: var(--faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ------------------------------------------------------------------ journal */
-.journal { grid-column: span 5; min-height: 0; overflow: hidden; }
-.journal ol {
-  list-style: none; margin: 0 -6px 0 0; padding: 0 6px 0 0;
-  flex: 1 1 0; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 2px;
-  user-select: text; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .14) transparent;
+.chart { position: relative; height: 270px; margin: 4px 0 0 44px; }
+.chart svg.plot { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.chart .line { fill: none; stroke: var(--mauve); stroke-width: 2.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(220, 176, 212, .45)); }
+.chart .line.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.4s var(--ease) forwards; }
+.chart .area { opacity: .9; }
+.chart .area.draw { animation: fade-in 1.2s .3s var(--ease) both; }
+.chart .grid-l { stroke: rgba(255, 255, 255, .07); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart .mid-l { stroke: rgba(255, 255, 255, .22); stroke-dasharray: 4 5; stroke-width: 1; vector-effect: non-scaling-stroke; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+.y-lbl { position: absolute; left: -44px; width: 36px; text-align: right; font-size: 11.5px; color: var(--muted); transform: translateY(-50%); }
+.x-lbls { position: relative; height: 26px; margin-left: 44px; }
+.x-lbls span { position: absolute; top: 8px; transform: translateX(-50%); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.hover-l { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed rgba(255, 255, 255, .55); pointer-events: none; opacity: 0; transition: opacity .2s; }
+.hover-d { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #f3d6ec; box-shadow: 0 0 0 4px rgba(243, 214, 236, .25), 0 0 18px rgba(243, 214, 236, .8); pointer-events: none; opacity: 0; transition: opacity .2s, left .15s var(--ease), top .15s var(--ease); }
+.hover-t {
+  position: absolute; min-width: 160px; max-width: 260px; padding: 11px 13px; border-radius: 14px; pointer-events: none;
+  background: rgba(30, 25, 30, .96); border: 1px solid var(--line-hi); box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+  transform: translate(-50%, calc(-100% - 18px)); opacity: 0; transition: opacity .2s, left .15s var(--ease), top .15s var(--ease); z-index: 2;
 }
-.journal li {
-  display: grid; grid-template-columns: 8px 56px minmax(0, 1fr); gap: 10px; align-items: baseline;
-  padding: 7px 9px; border-radius: 10px; font-size: 12.5px;
-}
-.journal li:first-child { background: rgb(255 255 255 / .045); }
-.journal li .dot { align-self: center; }
-.journal .t { color: var(--faint); font-variant-numeric: tabular-nums; }
-.journal .x { overflow-wrap: anywhere; }
+.hover-t small { display: block; color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hover-t b { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 16px; margin-top: 3px; }
+.chart.hovering .hover-l, .chart.hovering .hover-d, .chart.hovering .hover-t { opacity: 1; }
+.chart-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; text-align: center; padding: 0 30px; }
 
-/* ------------------------------------------------------------------ fenêtre étroite */
-@media (max-width: 1060px) {
-  .hero { grid-column: span 12; }
-  .system, .game, .latency, .settings { grid-column: span 6; }
-  .history, .journal { grid-column: span 12; }
-  main { grid-template-rows: none; }
-  .journal { height: 260px; }
-}
+.dash-row { grid-template-columns: 1.15fr 1fr; margin-top: 16px; }
+.errs { position: relative; height: 180px; margin-top: 6px; }
+.errs svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.errs .lbl-t, .errs .lbl-b { position: absolute; left: 0; font-size: 11.5px; color: var(--muted); }
+.errs .lbl-t { top: 0; } .errs .lbl-b { bottom: 0; }
+.stats-line { display: flex; gap: 22px; margin-top: 12px; color: var(--muted); font-size: 12.5px; }
+.stats-line b { color: var(--text); font-weight: 500; font-size: 15px; display: block; font-variant-numeric: tabular-nums; }
+.games li .ico { width: 36px; height: 36px; border-radius: 11px; font-size: 13px; color: var(--mauve); }
+.pct { font-weight: 500; font-variant-numeric: tabular-nums; }
+.pct.low { color: var(--warn); }
+.games { max-height: 296px; overflow-y: auto; margin-right: -10px; padding-right: 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .12) transparent; }
 
+/* ================================================================ Alpha */
+.alpha-page { display: flex; flex-direction: column; align-items: center; padding-top: 8px; }
+.orb-wrap { position: relative; width: 236px; height: 236px; margin: 6px 0 22px; }
+.orb {
+  position: absolute; inset: 0; border-radius: 50%; border: 0; padding: 0; background: none;
+  display: grid; place-items: center; transition: transform .3s var(--spring);
+}
+.orb:hover { transform: scale(1.03); }
+.orb:active { transform: scale(.96); }
+.orb-ring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, #3a2f39, #2a242b, #3a2f39); transition: opacity .8s; }
+.orb-ring.on { background: conic-gradient(from 0deg, #f0cfe8, #8a5f83, #3e2b3b, #c08fb7, #f0cfe8); opacity: 0; animation: spin 7s linear infinite; }
+.orb-core {
+  position: absolute; inset: 9px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 2px;
+  background: radial-gradient(circle at 50% 35%, #231c23, #0c0a0d 70%);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, .7);
+}
+.orb-core .a { font-size: 72px; line-height: 1; font-weight: 500; color: #5b545a; transition: color .6s, text-shadow .6s; }
+.orb-core small { color: var(--muted); font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; }
+.orb-halo { position: absolute; inset: -30px; border-radius: 50%; background: radial-gradient(closest-side, rgba(220, 176, 212, .35), transparent); opacity: 0; transition: opacity .9s; pointer-events: none; }
+.orb-wrap[data-on="true"] .orb-ring.on { opacity: 1; }
+.orb-wrap[data-on="true"] .orb-halo { opacity: 1; animation: glow 4s ease-in-out infinite; }
+.orb-wrap[data-on="true"] .orb-core .a { color: var(--mauve); text-shadow: 0 0 30px rgba(220, 176, 212, .7); }
+.orb-wrap[data-playing="true"] .orb-ring.on { animation-duration: 2.4s; }
+.orb-wave { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--mauve); pointer-events: none; animation: burst 1s var(--ease) forwards; }
+@keyframes spin { to { transform: rotate(1turn); } }
+.alpha-state { text-align: center; margin-bottom: 26px; }
+.alpha-state h2 { margin: 0; font-size: 26px; font-weight: 500; }
+.alpha-state p { margin: 6px 0 0; color: var(--muted); }
+.alpha-cards { width: 100%; max-width: 860px; grid-template-columns: 1fr 1fr; }
+
+.seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 16px; background: #141115; border: 1px solid var(--line); }
+.seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 12px; background: var(--grad-pill); box-shadow: inset 0 0 0 1px rgba(220, 176, 212, .25), 0 6px 18px rgba(0, 0, 0, .35); transition: transform .5s var(--spring); }
+.seg label { position: relative; z-index: 1; display: grid; place-items: center; gap: 2px; padding: 12px 6px; cursor: pointer; color: var(--muted); transition: color .3s; text-align: center; }
+.seg label b { font-weight: 500; font-size: 14px; }
+.seg label small { font-size: 11.5px; color: var(--faint); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { color: var(--text); }
+.seg input:focus-visible + span { outline: 2px solid var(--mauve); outline-offset: 6px; border-radius: 6px; }
+.note { margin: 14px 0 0; color: var(--faint); font-size: 12px; }
+
+.lat { display: flex; align-items: center; gap: 22px; }
+.dial { position: relative; width: 132px; height: 132px; flex: none; }
+.dial svg { width: 100%; height: 100%; overflow: visible; }
+.dial .track { fill: none; stroke: #221d23; stroke-width: 9; }
+.dial .arc { fill: none; stroke: var(--mauve); stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(220, 176, 212, .6)); }
+.dial .knob { fill: #fbe9f6; filter: drop-shadow(0 0 6px rgba(243, 214, 236, .9)); transition: cx .8s var(--ease), cy .8s var(--ease); }
+.dial .zero { stroke: var(--faint); stroke-width: 2; }
+.dial-label { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; text-align: center; }
+.dial-label b { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dial-label span { font-size: 12px; color: var(--muted); }
+.lat-side p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+kbd { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 6px; background: #221d23; border: 1px solid var(--line-hi); border-bottom-width: 2px; font: 500 11px/1 "Poppins", "Segoe UI", sans-serif; color: var(--text); }
+
+/* ================================================================ Rapport */
+.summary { display: flex; align-items: center; gap: 22px; padding: 24px 26px; margin-bottom: 16px; }
+.sum-ico { position: relative; width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 14%, #0c0a0d); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); transition: color .5s, background .5s, border-color .5s; }
+.sum-ico svg.i { width: 30px; height: 30px; stroke-width: 2; }
+.sum-ico::after { content: ""; position: absolute; inset: -6px; border-radius: 24px; border: 1.5px solid var(--c); opacity: 0; }
+.summary.scanning .sum-ico::after { animation: scan 1.1s var(--ease) infinite; }
+@keyframes scan { 0% { opacity: .8; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.25); } }
+.summary h2 { margin: 0; font-size: 22px; font-weight: 500; }
+.summary p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.summary .end { margin-left: auto; display: flex; gap: 10px; flex: none; }
+.spin svg { animation: spin .9s linear infinite; }
+.report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.report-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.checks { list-style: none; margin: 0; padding: 0; }
+.checks li { display: grid; grid-template-columns: 30px 1fr auto; gap: 4px 12px; align-items: start; padding: 11px 0; border-top: 1px solid var(--line); animation: fade-up .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.checks li:first-child { border-top: 0; padding-top: 0; }
+.st { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); animation: pop .5s var(--spring) both; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
+.st svg.i { width: 16px; height: 16px; stroke-width: 2.4; }
+.checks b { font-weight: 500; display: block; }
+.checks .d { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; user-select: text; }
+.fix { grid-column: 2 / -1; margin-top: 6px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; color: #f3e6ef; background: color-mix(in srgb, var(--c) 9%, transparent); border: 1px solid color-mix(in srgb, var(--c) 25%, transparent); display: flex; gap: 12px; align-items: center; user-select: text; }
+.fix span { flex: 1; }
+.checks.scanning li { opacity: .35; transition: opacity .3s; }
+.log { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .12) transparent; user-select: text; }
+.log li { display: grid; grid-template-columns: 8px 64px 1fr; gap: 12px; align-items: baseline; padding: 7px 10px; border-radius: 10px; font-size: 13px; }
+.log li:nth-child(odd) { background: rgba(255, 255, 255, .025); }
+.log li.new { animation: log-in .6s var(--ease) both; }
+@keyframes log-in { from { opacity: 0; transform: translateX(-10px); background: rgba(220, 176, 212, .12); } }
+.log .dot { transform: translateY(-1px); }
+.log .t { color: var(--faint); font-variant-numeric: tabular-nums; font-size: 12px; }
+
+/* ================================================================ Réglages */
+.settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.set-row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.card-head + .set-row { border-top: 0; padding-top: 0; }
+.set-row .txt { flex: 1; min-width: 0; }
+.set-row b { font-weight: 500; display: block; }
+.set-row small { display: block; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.switch { appearance: none; width: 48px; height: 28px; border-radius: 14px; background: #2a252b; position: relative; cursor: pointer; flex: none; transition: background .35s; margin: 0; }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #9a919a; transition: transform .45s var(--spring), background .3s; }
+.switch:checked { background: var(--mauve-2); }
+.switch:checked::after { transform: translateX(20px); background: #fff; }
+.about { display: flex; align-items: center; gap: 16px; }
+.about .logo { width: 52px; height: 52px; border-radius: 16px; font-size: 28px; }
+
+/* ================================================================ toast */
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 30px); opacity: 0; z-index: 10;
+  display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 16px;
+  background: rgba(32, 26, 32, .96); border: 1px solid var(--line-hi); box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+  transition: transform .5s var(--spring), opacity .3s; pointer-events: none; font-size: 13.5px;
+}
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
+.toast svg { color: var(--ok); }
+
+/* ================================================================ petites fenêtres */
+@media (max-width: 1120px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-grid, .settings-grid, .dash-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 1020px) {
+  .frame { grid-template-columns: 78px 1fr; }
+  .brand span:last-child, .nav button > span:not(.glyph):not(.badge), .power-text, .side-meta { display: none; }
+  .brand { justify-content: center; padding: 0 0 26px; }
+  .nav button { justify-content: center; padding: 0; }
+  .badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+  .power { justify-content: center; padding: 8px; }
+  .burst { left: 50%; }
+  .alpha-cards { grid-template-columns: 1fr; }
+}
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 </style>
 </head>
-<body>
+<body data-on="true">
 
-<!-- Dégradés et lueurs partagés par les graphiques -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="g-line" x1="0" x2="1" y1="0" y2="0">
-      <stop offset="0" stop-color="#4f8bff" stop-opacity=".55"/>
-      <stop offset=".6" stop-color="#4f8bff"/>
-      <stop offset="1" stop-color="#59d4ff"/>
-    </linearGradient>
-    <linearGradient id="g-area" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#4f8bff" stop-opacity=".34"/>
-      <stop offset="1" stop-color="#4f8bff" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="g-blue" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#59d4ff"/>
-      <stop offset=".55" stop-color="#4f8bff"/>
-      <stop offset="1" stop-color="#8f74ff"/>
-    </linearGradient>
-    <linearGradient id="g-orange" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#ffc46b"/>
-      <stop offset="1" stop-color="#ff6a2b"/>
-    </linearGradient>
-    <linearGradient id="g-orange-soft" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#ffc46b" stop-opacity=".16"/>
-      <stop offset="1" stop-color="#ff6a2b" stop-opacity=".16"/>
-    </linearGradient>
-    <filter id="glow-line" x="-5%" y="-40%" width="110%" height="180%">
-      <feGaussianBlur stdDeviation="4" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <filter id="glow-ring" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="3.2" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
+<!-- Icônes -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><path d="M4 19.5h16"/><path d="M5 15.5l4.2-4.6 3.4 2.8L19 6.5"/><path d="M15 6.5h4v4"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5v-.7a1.3 1.3 0 0 1 1.3-1.3h3.4A1.3 1.3 0 0 1 15 3.8v.7"/><path d="m9 13 2.2 2.2L15.5 11"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7.05 6.6a7.5 7.5 0 1 0 9.9 0"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4.5 3 19.5h18z"/><path d="M12 10v4M12 16.8h.01"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24"><path d="M7 12h10"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M8 16 16 8M9.5 8H16v6.5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9" fill="currentColor"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
 </svg>
 
-<div class="app">
-  <aside class="rail">
-    <div class="logo" aria-hidden="true">α</div>
-    <nav aria-label="Sections">
-      <button class="rail-btn is-active" type="button" data-go="hero" aria-label="Tableau de bord" data-tip="Tableau de bord">
-        <svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
-      </button>
-      <button class="rail-btn" type="button" data-go="history" aria-label="Dernières parties" data-tip="Dernières parties">
-        <svg class="i" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg>
-      </button>
-      <button class="rail-btn" type="button" data-go="journal" aria-label="Journal" data-tip="Journal">
-        <svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.6"/></svg>
-      </button>
-      <button class="rail-btn" type="button" data-go="settings" aria-label="Réglages" data-tip="Réglages">
-        <svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
-      </button>
+<div class="frame">
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+  <!-- ============================================================ menu -->
+  <aside class="side">
+    <div class="brand"><span class="logo" aria-hidden="true">α</span><span>Alpha</span></div>
+    <nav class="nav" aria-label="Sections">
+      <span class="nav-pill" id="nav-pill" aria-hidden="true"></span>
+      <button type="button" data-tab="home" class="is-active" aria-current="page"><svg class="i"><use href="#i-home"/></svg><span>Accueil</span></button>
+      <button type="button" data-tab="dash"><svg class="i"><use href="#i-dash"/></svg><span>Dashboard</span></button>
+      <button type="button" data-tab="alpha"><span class="glyph" aria-hidden="true">α</span><span>Alpha</span></button>
+      <button type="button" data-tab="report"><svg class="i"><use href="#i-report"/></svg><span>Rapport</span><span class="badge" id="report-badge" hidden></span></button>
+      <button type="button" data-tab="settings"><svg class="i"><use href="#i-settings"/></svg><span>Réglages</span></button>
     </nav>
-    <div class="rail-end">
-      <button class="rail-btn" type="button" data-action="openLogs" aria-label="Ouvrir le dossier des logs" data-tip="Dossier des logs">
-        <svg class="i" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
+    <div class="side-foot">
+      <button type="button" class="power" id="power" data-on="true" aria-pressed="true">
+        <span class="power-orb"><svg class="i"><use href="#i-power"/></svg></span>
+        <span class="power-text"><b id="power-label">Activé</b><small id="power-sub">Clique pour couper</small></span>
       </button>
-      <button class="rail-btn power" id="rail-power" type="button" data-action="toggle" aria-label="Couper ou activer Alpha (F8)" data-tip="Couper / activer (F8)">
-        <svg class="i" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M6.6 6.8a7.5 7.5 0 1 0 10.8 0"/></svg>
-      </button>
+      <div class="side-meta" id="side-meta">Alpha</div>
     </div>
   </aside>
 
+  <!-- ============================================================ contenu -->
   <main>
-    <!-- Problème bloquant (osu! en administrateur) -->
-    <div class="banner" id="alert" role="alert" hidden>
-      <svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/></svg>
-      <p id="alert-text"></p>
-    </div>
-
-    <!-- Accueil -->
-    <section class="card hero" id="hero" aria-labelledby="greet">
-      <div class="hero-head">
-        <div>
-          <p class="eyebrow" id="phase"><span class="dot" id="phase-dot"></span><span id="phase-text">Démarrage…</span></p>
-          <h1 id="greet">Bonsoir</h1>
-          <p class="lead" id="status" aria-live="polite">Alpha démarre…</p>
-        </div>
-        <span class="pill">
-          <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-          <time id="clock">--:--</time><span class="sub" id="date"></span>
-        </span>
+    <header class="top">
+      <div>
+        <h1 id="greet">Bonsoir</h1>
+        <p id="subtitle">Voici où en est Alpha.</p>
       </div>
+      <div class="top-right">
+        <span class="phase" id="phase"><i id="phase-dot"></i><span id="phase-text">…</span></span>
+        <span class="clock"><svg class="i" style="width:17px;height:17px"><use href="#i-clock"/></svg><b id="clock">--:--</b><span id="date"></span></span>
+      </div>
+    </header>
+    <div class="alert" id="alert" role="alert" hidden><svg class="i"><use href="#i-warn"/></svg><span id="alert-text"></span></div>
 
-      <div class="hero-body">
-        <dl class="hero-stats">
-          <div><dt>Écart moyen (osu!)</dt><dd id="st-mean">—</dd></div>
-          <div><dt>Unstable rate</dt><dd id="st-ur">—</dd></div>
-          <div><dt>Frappes jugées</dt><dd id="st-count">—</dd></div>
-        </dl>
-        <div class="chart-box">
-          <div class="chart-title"><span id="chart-kind">Écarts mesurés par osu!</span><strong id="chart-map"></strong><span class="tag" id="chart-mods" hidden></span></div>
-          <div class="chart" id="chart" role="img" aria-label="Écarts mesurés par osu!">
-            <svg viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true">
-              <line class="grid" x1="0" x2="600" y1="10" y2="10"/>
-              <line class="grid" x1="0" x2="600" y1="150" y2="150"/>
-              <line class="zero" x1="0" x2="600" y1="80" y2="80"/>
-              <path class="area" id="chart-area" d=""/>
-              <path class="line" id="chart-line" d="" filter="url(#glow-line)"/>
+    <div class="pages">
+      <!-- ================================================== Accueil -->
+      <section class="page is-active enter" id="page-home" aria-label="Accueil">
+        <div class="grid home">
+          <article class="card hero" style="--i:0">
+            <header class="card-head" style="margin:0"><span class="ico" style="--c:var(--mauve)">α</span><h2>Alpha</h2></header>
+            <h2 class="hero-title" id="hero-title">…</h2>
+            <p id="hero-text"></p>
+            <div class="actions" id="hero-actions"></div>
+            <div class="hero-glow" aria-hidden="true"></div>
+          </article>
+
+          <article class="card" style="--i:1">
+            <header class="card-head">
+              <h2>Partie</h2>
+              <span class="end"><span class="tag" id="game-tag" style="--c:var(--off)">Aucune</span></span>
+            </header>
+            <div id="game-body">
+              <div class="big"><span id="game-pct">—</span><small>%</small></div>
+              <div class="game-map"><span id="game-map">des objets frappés</span> <span class="chip" id="game-mods" hidden></span></div>
+              <div class="bar" aria-hidden="true"><span class="b-hit" id="bar-hit" style="width:0"></span><span class="b-miss" id="bar-miss" style="width:0"></span></div>
+              <div class="minis">
+                <div class="mini"><span><i class="dot" style="--c:var(--mauve)"></i>Frappés</span><b id="g-presses">0</b></div>
+                <div class="mini"><span><i class="dot" style="--c:var(--bad)"></i>Ratés</span><b id="g-misses">0</b></div>
+                <div class="mini"><span><i class="dot" style="--c:var(--off)"></i>Objets</span><b id="g-objects">0</b></div>
+              </div>
+            </div>
+            <div class="empty" id="game-empty" hidden>
+              <span class="ico"><svg class="i"><use href="#i-target"/></svg></span>
+              <b>Aucune partie pour l'instant</b>
+              <span>Lance une map dans osu! : elle s'affichera ici en direct.</span>
+            </div>
+          </article>
+
+          <article class="card" style="--i:2">
+            <header class="card-head">
+              <h2>Système</h2>
+              <span class="end"><span class="meta" id="sys-meta">…</span><button class="pill sm" type="button" data-go="report">Rapport</button></span>
+            </header>
+            <ul class="rows">
+              <li id="row-osu"><span class="ico"><svg class="i"><use href="#i-target"/></svg></span><span class="txt"><b>osu!</b><small id="osu-text">…</small></span><span class="end"><button class="pill sm" type="button" data-action="launchOsu" id="osu-launch" hidden>Ouvrir</button><span class="tag" id="osu-state">…</span></span></li>
+              <li id="row-tosu"><span class="ico"><svg class="i"><use href="#i-plug"/></svg></span><span class="txt"><b>tosu</b><small id="tosu-text">…</small></span><span class="end"><button class="pill sm" type="button" data-action="chooseTosu" id="tosu-choose" hidden>Choisir…</button><span class="tag" id="tosu-state">…</span></span></li>
+              <li id="row-alpha"><span class="ico">α</span><span class="txt"><b>Alpha</b><small id="alpha-text">…</small></span><span class="end"><span class="tag" id="alpha-state">…</span></span></li>
+            </ul>
+          </article>
+
+          <article class="card" style="--i:3">
+            <header class="card-head">
+              <h2>Tendance</h2>
+              <span class="end"><span class="meta" id="trend-meta">10 dernières parties</span><button class="pill sm round" type="button" data-go="dash" aria-label="Ouvrir le dashboard"><svg class="i" style="width:17px;height:17px"><use href="#i-arrow"/></svg></button></span>
+            </header>
+            <div id="trend-body">
+              <div class="trend-num"><span class="big" style="font-size:34px"><span id="trend-avg">—</span><small>%</small></span><span class="delta" id="trend-delta">frappés en moyenne</span></div>
+              <div class="spark"><svg viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true">
+                <defs><linearGradient id="g-spark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcb0d4" stop-opacity=".35"/><stop offset="1" stop-color="#dcb0d4" stop-opacity="0"/></linearGradient></defs>
+                <path id="spark-area" fill="url(#g-spark)" d=""/>
+                <path id="spark-line" fill="none" stroke="#dcb0d4" stroke-width="2" vector-effect="non-scaling-stroke" d=""/>
+              </svg></div>
+            </div>
+            <div class="empty" id="trend-empty" hidden><span>Tes parties dessineront une courbe ici.</span></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================================================== Dashboard -->
+      <section class="page" id="page-dash" aria-label="Dashboard">
+        <div class="dash-tools">
+          <div class="pills" role="radiogroup" aria-label="Période">
+            <button class="pill sm filled" type="button" data-range="10" role="radio" aria-checked="true">10 parties</button>
+            <button class="pill sm" type="button" data-range="20" role="radio" aria-checked="false">20 parties</button>
+            <button class="pill sm" type="button" data-range="0" role="radio" aria-checked="false">Tout</button>
+          </div>
+          <span class="hint">Survole la courbe pour le détail d'une partie</span>
+        </div>
+
+        <div class="grid tiles">
+          <article class="card tile" style="--i:0"><div class="lbl"><i class="dot" style="--c:var(--mauve)"></i>Parties jouées</div><div class="val" id="t-count">0</div><div class="sub" id="t-count-sub">—</div></article>
+          <article class="card tile" style="--i:1"><div class="lbl"><i class="dot" style="--c:var(--ok)"></i>Frappés en moyenne</div><div class="val" id="t-avg">—</div><div class="sub" id="t-avg-sub">—</div></article>
+          <article class="card tile" style="--i:2"><div class="lbl"><i class="dot" style="--c:var(--warn)"></i>Meilleure partie</div><div class="val" id="t-best">—</div><div class="sub" id="t-best-sub">—</div></article>
+          <article class="card tile" style="--i:3"><div class="lbl"><i class="dot" style="--c:#9db8f0"></i>Unstable rate moyen</div><div class="val" id="t-ur">—</div><div class="sub">plus bas = plus régulier</div></article>
+        </div>
+
+        <article class="card" style="--i:4">
+          <header class="card-head"><h2>Performance</h2><span class="meta">part des objets frappés, partie par partie</span></header>
+          <div class="chart" id="perf">
+            <svg class="plot" viewBox="0 0 1000 270" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="g-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c08fb7" stop-opacity=".45"/><stop offset=".6" stop-color="#7b5375" stop-opacity=".15"/><stop offset="1" stop-color="#7b5375" stop-opacity="0"/></linearGradient></defs>
+              <g id="perf-grid"></g>
+              <path class="area" id="perf-area" fill="url(#g-area)" d=""/>
+              <path class="line" id="perf-line" pathLength="1" d=""/>
             </svg>
-            <span class="axis top" id="axis-top">tard</span>
-            <span class="axis bottom" id="axis-bottom">tôt</span>
-            <span class="marker" id="marker" hidden></span>
-            <span class="marker-tip" id="marker-tip" hidden></span>
-            <p class="chart-empty" id="chart-empty">Pendant une partie, la courbe montre à chaque frappe l'écart mesuré par osu! (au-dessus : en retard, en dessous : en avance).</p>
+            <div id="perf-y"></div>
+            <div class="hover-l" id="perf-hl"></div>
+            <div class="hover-d" id="perf-hd"></div>
+            <div class="hover-t" id="perf-ht"><small id="perf-ht-when"></small><b id="perf-ht-val"></b><small id="perf-ht-map"></small></div>
+            <div class="chart-empty" id="perf-empty" hidden>Joue au moins deux parties pour voir ta courbe.</div>
+          </div>
+          <div class="x-lbls" id="perf-x"></div>
+        </article>
+
+        <div class="grid dash-row">
+          <article class="card" style="--i:5">
+            <header class="card-head"><h2>Écarts mesurés par osu!</h2><span class="end"><span class="tag" id="err-tag" style="--c:var(--off)">—</span></span></header>
+            <div class="errs" id="errs">
+              <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+                <defs><linearGradient id="g-err" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcb0d4" stop-opacity=".28"/><stop offset="1" stop-color="#dcb0d4" stop-opacity="0"/></linearGradient></defs>
+                <line class="mid" x1="0" y1="90" x2="600" y2="90" stroke="rgba(255,255,255,.22)" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>
+                <path id="err-area" fill="url(#g-err)" d=""/>
+                <path id="err-line" fill="none" stroke="#dcb0d4" stroke-width="2" vector-effect="non-scaling-stroke" d=""/>
+              </svg>
+              <span class="lbl-t" id="err-top">tard</span><span class="lbl-b" id="err-bottom">tôt</span>
+              <div class="chart-empty" id="err-empty">Pendant une partie, chaque frappe s'ajoute ici : au-dessus = en retard, en dessous = en avance.</div>
+            </div>
+            <div class="stats-line"><span>Écart moyen<b id="st-mean">—</b></span><span>Unstable rate<b id="st-ur">—</b></span><span>Frappes jugées<b id="st-count">—</b></span></div>
+          </article>
+
+          <article class="card" style="--i:6">
+            <header class="card-head"><h2>Parties récentes</h2><span class="meta" id="games-meta"></span></header>
+            <ul class="rows games" id="games"></ul>
+            <div class="empty" id="games-empty"><span>Aucune partie pour l'instant.</span></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================================================== Alpha -->
+      <section class="page" id="page-alpha" aria-label="Alpha">
+        <div class="alpha-page">
+          <div class="orb-wrap" id="orb-wrap" data-on="true">
+            <div class="orb-halo"></div>
+            <button type="button" class="orb" id="orb" aria-label="Activer ou couper Alpha">
+              <span class="orb-ring"></span><span class="orb-ring on"></span>
+              <span class="orb-core"><span class="a">α</span><small id="orb-hint">Activé</small></span>
+            </button>
+          </div>
+          <div class="alpha-state">
+            <h2 id="alpha-title">Alpha est activé</h2>
+            <p id="alpha-sub">Il frappera à ta prochaine partie.</p>
+          </div>
+
+          <div class="grid alpha-cards stagger">
+            <article class="card" style="--i:1">
+              <header class="card-head"><h2>Alpha frappe avec</h2></header>
+              <div class="seg" role="radiogroup" aria-label="Sortie">
+                <span class="seg-thumb" id="seg-thumb"></span>
+                <label><input type="radio" name="output" value=""><span><b>Clic gauche</b></span></label>
+                <label><input type="radio" name="output" value="Z"><span><b>Touche Z</b></span></label>
+                <label><input type="radio" name="output" value="X"><span><b>Touche X</b></span></label>
+              </div>
+              <p class="note">Pris en compte à partir de la prochaine partie.</p>
+            </article>
+
+            <article class="card" style="--i:2">
+              <header class="card-head"><h2>Latence</h2><span class="meta">apprise toute seule</span></header>
+              <div class="lat">
+                <div class="dial" role="img" id="dial" aria-label="Latence apprise">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="track" cx="60" cy="60" r="50"/>
+                    <line class="zero" x1="60" y1="4" x2="60" y2="16"/>
+                    <path class="arc" id="dial-arc" d=""/>
+                    <circle class="knob" id="dial-knob" cx="60" cy="10" r="6.5"/>
+                  </svg>
+                  <div class="dial-label"><b id="lat-value">0</b><span>ms</span></div>
+                </div>
+                <div class="lat-side">
+                  <p>Corrigée après chaque partie d'après les écarts d'osu!. Plus = Alpha frappe plus tôt.</p>
+                  <button class="pill sm" type="button" id="lat-reset" data-action="resetLatency">Remettre à 0</button>
+                </div>
+              </div>
+              <p class="note">En partie : <kbd>Page ↑</kbd> plus tôt, <kbd>Page ↓</kbd> plus tard.</p>
+            </article>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Système -->
-    <section class="card system" aria-labelledby="sys-title">
-      <header class="card-head">
-        <h2 id="sys-title"><span class="chip"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 12h4l2.5-6 4 12 2.5-6h4"/></svg></span>Système</h2>
-        <span class="meta" id="sys-meta"></span>
-      </header>
-      <ul class="status-list">
-        <li id="row-osu">
-          <span class="ico"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/></svg></span>
-          <span><b>osu!</b><small id="osu-text">…</small></span>
-          <span class="end"><button class="btn btn-sm" type="button" id="osu-launch" data-action="launchOsu" hidden>Lancer</button><span class="state" id="osu-state">…</span></span>
-        </li>
-        <li id="row-tosu">
-          <span class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg></span>
-          <span><b>tosu</b><small id="tosu-text">…</small></span>
-          <span class="end"><button class="btn btn-sm" type="button" id="tosu-choose" data-action="chooseTosu" hidden>Choisir…</button><span class="state" id="tosu-state">…</span></span>
-        </li>
-        <li id="row-alpha">
-          <span class="ico">α</span>
-          <span><b>Alpha</b><small id="alpha-text">…</small></span>
-          <span class="end"><span class="state" id="alpha-state">…</span></span>
-        </li>
-      </ul>
-      <button class="btn btn-block" type="button" id="toggle" data-action="toggle"><kbd>F8</kbd><span id="toggle-text">Couper Alpha</span></button>
-    </section>
-
-    <!-- Partie -->
-    <section class="card game" aria-labelledby="game-title">
-      <header class="card-head">
-        <h2 id="game-title"><span class="chip violet"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg></span>Partie</h2>
-        <span class="meta" id="game-kind">Aucune partie</span>
-      </header>
-      <div class="game-body">
-        <div class="ring" role="img" id="game-ring-box" aria-label="Pas encore de partie">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle class="track" cx="60" cy="60" r="50"/>
-            <circle class="value" id="game-ring" cx="60" cy="60" r="50" stroke="url(#g-blue)" filter="url(#glow-ring)"
-                    stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
-          </svg>
-          <div class="ring-label"><strong id="game-pct">—</strong><span>frappés</span></div>
+      <!-- ================================================== Rapport -->
+      <section class="page" id="page-report" aria-label="Rapport">
+        <article class="card summary" id="summary" style="--i:0">
+          <span class="sum-ico" id="sum-ico" style="--c:var(--off)"><svg class="i"><use href="#i-ok" id="sum-use"/></svg></span>
+          <div>
+            <h2 id="sum-title">Vérification…</h2>
+            <p id="sum-text">Alpha contrôle osu!, tosu et ses propres fichiers.</p>
+          </div>
+          <div class="end">
+            <button class="pill" type="button" id="recheck"><svg class="i" style="width:17px;height:17px"><use href="#i-refresh"/></svg>Revérifier</button>
+            <button class="pill glow" type="button" id="copy-report"><svg class="i" style="width:17px;height:17px"><use href="#i-copy"/></svg>Copier le rapport</button>
+          </div>
+        </article>
+        <div class="grid report-grid" id="report-groups"></div>
+        <div class="grid" style="margin-top:16px">
+          <article class="card" style="--i:4">
+            <header class="card-head"><h2>Journal</h2><span class="end"><span class="meta">en direct</span><button class="pill sm" type="button" data-action="openLogs"><svg class="i" style="width:16px;height:16px"><use href="#i-folder"/></svg>Ouvrir les logs</button></span></header>
+            <ol class="log" id="log"></ol>
+          </article>
         </div>
-        <dl class="kv">
-          <div><dt><span class="dot" style="--c: var(--cyan)"></span>Appuis</dt><dd id="g-presses">0</dd></div>
-          <div><dt><span class="dot" style="--c: var(--red)"></span>Ratés</dt><dd id="g-misses">0</dd></div>
-          <div><dt><span class="dot" style="--c: var(--muted)"></span>Objets</dt><dd id="g-objects">0</dd></div>
-        </dl>
-      </div>
-      <div class="progress" aria-hidden="true"><span id="g-progress"></span></div>
-      <p class="foot" id="g-foot">Lance une map dans osu! pour commencer.</p>
-    </section>
+      </section>
 
-    <!-- Latence -->
-    <section class="card latency" aria-labelledby="lat-title">
-      <header class="card-head">
-        <h2 id="lat-title"><span class="chip orange"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.2 1.8M10 3h4"/></svg></span>Latence</h2>
-        <span class="meta">réglée toute seule</span>
-      </header>
-      <div class="lat-body">
-        <div class="ring dial" role="img" id="lat-box" aria-label="Latence apprise">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle class="track" cx="60" cy="60" r="50" fill="none" stroke-width="10"/>
-            <line class="tick" x1="60" y1="2" x2="60" y2="8"/>
-            <path class="arc" id="lat-arc" d="" filter="url(#glow-ring)"/>
-            <circle class="knob" id="lat-knob" cx="60" cy="10" r="6.5" filter="url(#glow-ring)"/>
-          </svg>
-          <div class="ring-label"><strong id="lat-value">0</strong><span>ms</span></div>
+      <!-- ================================================== Réglages -->
+      <section class="page" id="page-settings" aria-label="Réglages">
+        <div class="grid settings-grid">
+          <article class="card" style="--i:0">
+            <header class="card-head"><h2>Démarrage</h2></header>
+            <label class="set-row"><span class="txt"><b>Ouvrir osu! avec Alpha</b><small>Si osu! n'est pas déjà lancé.</small></span><input class="switch" type="checkbox" role="switch" id="launch-osu"></label>
+            <div class="set-row"><span class="txt"><b>osu! maintenant</b><small id="set-osu">…</small></span><button class="pill sm" type="button" data-action="launchOsu" id="set-osu-launch">Ouvrir osu!</button></div>
+          </article>
+          <article class="card" style="--i:1">
+            <header class="card-head"><h2>tosu</h2></header>
+            <div class="set-row"><span class="txt"><b>Emplacement</b><small id="tosu-path">…</small></span><button class="pill sm" type="button" data-action="chooseTosu">Changer…</button></div>
+            <p class="note" style="margin-top:4px">tosu lit l'état d'osu! en direct. Alpha le lance en arrière-plan et le ferme en partant.</p>
+          </article>
+          <article class="card" style="--i:2">
+            <header class="card-head"><h2>Fichiers</h2></header>
+            <div class="set-row"><span class="txt"><b>Logs des parties</b><small>Un fichier par partie, plus erreurs.log et tosu.log.</small></span><button class="pill sm" type="button" data-action="openLogs">Ouvrir</button></div>
+            <div class="set-row"><span class="txt"><b>Réglages fins</b><small>Fenêtre de frappe, durée d'appui, adresse de tosu : dans alpha.json, à côté d'Alpha.</small></span></div>
+          </article>
+          <article class="card" style="--i:3">
+            <header class="card-head"><h2>À propos</h2></header>
+            <div class="about"><span class="logo" aria-hidden="true">α</span><span><b style="font-weight:500;font-size:16px">Alpha <span id="version"></span></b><small class="muted" style="display:block">Assistant de frappe pour osu! lazer.</small></span></div>
+            <p class="note">Hors ligne uniquement : un outil d'aide à la frappe est interdit en partie classée.</p>
+          </article>
         </div>
-        <div class="lat-side">
-          <p>Apprise d'après les écarts d'osu!, partie après partie. Plus = Alpha frappe plus tôt.</p>
-          <span class="keyline"><kbd>Page ↑</kbd> plus tôt</span>
-          <span class="keyline"><kbd>Page ↓</kbd> plus tard</span>
-        </div>
-      </div>
-      <button class="btn btn-orange btn-block" type="button" id="lat-reset" data-action="resetLatency">Remettre à 0</button>
-    </section>
-
-    <!-- Réglages -->
-    <section class="card settings" id="settings" aria-labelledby="set-title">
-      <header class="card-head">
-        <h2 id="set-title"><span class="chip"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></span>Réglages</h2>
-      </header>
-      <fieldset class="seg">
-        <legend>Alpha frappe avec</legend>
-        <div class="seg-track">
-          <label><input type="radio" name="output" value=""><span>Clic gauche</span></label>
-          <label><input type="radio" name="output" value="Z"><span>Touche Z</span></label>
-          <label><input type="radio" name="output" value="X"><span>Touche X</span></label>
-        </div>
-      </fieldset>
-      <label class="row">
-        <span><b>Lancer osu!</b><small>en même temps qu'Alpha</small></span>
-        <input class="switch" type="checkbox" role="switch" id="launch-osu">
-      </label>
-      <div class="row">
-        <span><b>tosu</b><small id="tosu-path">…</small></span>
-        <button class="btn btn-sm" type="button" data-action="chooseTosu">Changer…</button>
-      </div>
-    </section>
-
-    <!-- Historique -->
-    <section class="card history" id="history" aria-labelledby="hist-title">
-      <header class="card-head">
-        <h2 id="hist-title"><span class="chip"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/></svg></span>Dernières parties</h2>
-        <span class="meta" id="hist-meta">part des objets frappés</span>
-      </header>
-      <div class="bars" id="bars" hidden></div>
-      <p class="empty" id="bars-empty">Aucune partie pour l'instant : tes parties s'afficheront ici.</p>
-    </section>
-
-    <!-- Journal -->
-    <section class="card journal" id="journal" aria-labelledby="log-title">
-      <header class="card-head">
-        <h2 id="log-title"><span class="chip violet"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.6"/></svg></span>Journal</h2>
-        <button class="btn btn-sm" type="button" data-action="openLogs">Ouvrir les logs</button>
-      </header>
-      <ol id="log"></ol>
-    </section>
+      </section>
+    </div>
   </main>
 </div>
+
+<div class="toast" id="toast" role="status"><svg class="i"><use href="#i-ok"/></svg><span id="toast-text"></span></div>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const host = window.chrome && window.chrome.webview;
-const send = (type, extra) => host && host.postMessage(Object.assign({ type }, extra || {}));
+let send = (type, extra) => host && host.postMessage(Object.assign({ type }, extra || {}));
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+let S = null;                 // dernier état reçu
 let user = "";
-let lastLog = -1, lastHistory = -1, lastChartKey = "";
+let tab = "home";
+let range = 10;
+let lastLog = -1, lastHistory = -1, lastReportKey = "", lastErrKey = "", lastGamesKey = "";
+let pendingOn = null, pendingUntil = 0;   // bascule affichée tout de suite, en attendant la confirmation d'Alpha
 
 // ---------------------------------------------------------------- formats
 const fmtMs = v => (v > 0.05 ? "+" : v < -0.05 ? "−" : "") +
   Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0).replace(".", ",").replace(/,0$/, "");
-const pct = v => Math.floor(v * 100) + " %";
+const pctNum = v => Math.floor(v * 100);
+const colorOf = { ok: "var(--ok)", warn: "var(--warn)", bad: "var(--bad)", off: "var(--off)", info: "var(--mauve)" };
 function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
-const colorOf = { ok: "var(--green)", warn: "var(--amber)", bad: "var(--red)", off: "var(--muted)", info: "var(--cyan)" };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function icon(name, size) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "i");
+  if (size) svg.style.cssText = `width:${size}px;height:${size}px`;
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
+}
+
+// Nombres qui défilent jusqu'à leur nouvelle valeur.
+function countTo(node, value, fmt = v => String(Math.round(v))) {
+  if (value == null || Number.isNaN(value)) { node._v = null; setText(node, "—"); return; }
+  const from = node._v;
+  node._v = value;
+  if (from == null || still() || from === value) {
+    if (from == null && !still() && value !== 0) return tween(node, 0, value, fmt, 900);
+    setText(node, fmt(value));
+    return;
+  }
+  tween(node, from, value, fmt, 600);
+}
+function tween(node, from, to, fmt, dur) {
+  const t0 = performance.now();
+  const id = (node._tw || 0) + 1;
+  node._tw = id;
+  const step = now => {
+    if (node._tw !== id) return;
+    const k = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+    setText(node, fmt(from + (to - from) * e));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function toast(text) {
+  setText($("toast-text"), text);
+  const t = $("toast");
+  t.classList.add("show");
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
 
 // ---------------------------------------------------------------- horloge et salutation
 function tick() {
@@ -689,15 +809,62 @@ function tick() {
   if (greet.dataset.key === hello + "|" + user) return;
   greet.dataset.key = hello + "|" + user;
   if (!user) { greet.textContent = hello; return; }
-  const name = document.createElement("span");
-  name.className = "name";
-  name.textContent = user;
-  greet.replaceChildren(hello + ", ", name);
+  greet.replaceChildren(hello + ", ", el("span", "name", user));
 }
 setInterval(tick, 5000);
 tick();
 
-// ---------------------------------------------------------------- courbe des écarts
+// ---------------------------------------------------------------- onglets
+function movePill() {
+  const btn = document.querySelector(".nav button.is-active");
+  const pill = $("nav-pill");
+  pill.style.transform = `translateY(${btn.offsetTop}px)`;
+  pill.style.height = btn.offsetHeight + "px";
+}
+const SUBTITLES = {
+  home: "Voici où en est Alpha.",
+  dash: "Tes parties en chiffres.",
+  alpha: "Tout ce qui concerne Alpha, et rien d'autre.",
+  report: "Ce qui marche, ce qui coince, et comment réparer.",
+  settings: "Démarrage, tosu et fichiers.",
+};
+function showTab(name) {
+  if (name === tab) return;
+  tab = name;
+  for (const b of document.querySelectorAll(".nav button")) {
+    const on = b.dataset.tab === name;
+    b.classList.toggle("is-active", on);
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
+  movePill();
+  const sub = $("subtitle");
+  sub.textContent = SUBTITLES[name];
+  sub.style.animation = "none"; void sub.offsetWidth; sub.style.animation = "fade-up .5s var(--ease) both";
+  for (const p of document.querySelectorAll(".page")) {
+    const on = p.id === "page-" + name;
+    p.classList.toggle("is-active", on);
+    p.classList.remove("enter");
+    if (on) { void p.offsetWidth; p.classList.add("enter"); p.scrollTop = 0; }
+  }
+  if (S) {
+    if (name === "dash") { drawDashboard(true); lastErrKey = ""; drawErrors(S.game); }
+    if (name === "home") drawTrend(true);
+    if (name === "alpha") placeSegThumb();
+  }
+}
+window.addEventListener("resize", () => { movePill(); placeSegThumb(); });
+
+// ---------------------------------------------------------------- courbes
+function smooth(p) {
+  let d = `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
 function bucket(values, max) {
   if (values.length <= max) return values.slice();
   const out = [];
@@ -709,212 +876,636 @@ function bucket(values, max) {
   }
   return out;
 }
-function smooth(p) {
-  let d = `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
-  for (let i = 0; i < p.length - 1; i++) {
-    const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
-    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+function replay(node, cls) {
+  node.classList.remove(cls); void node.getBoundingClientRect(); node.classList.add(cls);
+  node.addEventListener("animationend", () => node.classList.remove(cls), { once: true });
+}
+
+// ---------------------------------------------------------------- Accueil
+function heroFor(s) {
+  const on = isOn(s);
+  const problems = s.report ? s.report.problems : 0;
+  const a = [];
+  let title, text = s.statusText;
+  if (s.playing) title = "Alpha joue";
+  else if (!on) title = "Alpha est coupé";
+  else if (s.osu.state !== "ok") title = "En attente d'osu!";
+  else title = "Prêt à jouer";
+  if (s.osu.canLaunch) a.push(["Ouvrir osu!", "launchOsu", true]);
+  if (!on) a.push(["Activer Alpha", "toggle", !s.osu.canLaunch]);
+  if (problems > 0) a.push([problems > 1 ? `${problems} points à vérifier` : "1 point à vérifier", "go:report", a.length === 0]);
+  if (a.length < 2) a.push(["Voir le dashboard", "go:dash", a.length === 0]);
+  if (a.length < 2) a.push(["Régler Alpha", "go:alpha", false]);
+  return { title, text, actions: a.slice(0, 2) };
+}
+function drawHome(s) {
+  const h = heroFor(s);
+  setText($("hero-title"), h.title);
+  setText($("hero-text"), h.text);
+  const key = JSON.stringify(h.actions);
+  const box = $("hero-actions");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.replaceChildren(...h.actions.map(([label, act, main]) => {
+      const b = el("button", "pill" + (main ? " glow" : ""), label);
+      b.type = "button";
+      if (act.startsWith("go:")) b.dataset.go = act.slice(3); else b.dataset.action = act;
+      return b;
+    }));
   }
-  return d;
-}
-function drawChart(errors, live) {
-  const key = (live ? "L" : "S") + errors.length + ":" + (errors.length ? errors[errors.length - 1] : "");
-  if (key === lastChartKey) return;
-  lastChartKey = key;
 
-  const line = $("chart-line"), area = $("chart-area"), marker = $("marker"), tip = $("marker-tip");
-  const empty = errors.length < 2;
-  $("chart-empty").hidden = !empty;
-  marker.hidden = tip.hidden = empty;
-  if (empty) {
-    line.setAttribute("d", "");
-    area.setAttribute("d", "");
-    setText($("axis-top"), "tard");
-    setText($("axis-bottom"), "tôt");
-    $("chart").setAttribute("aria-label", "Pas encore d'écarts mesurés par osu!");
-    return;
+  // Partie
+  const g = s.game;
+  $("game-body").hidden = !g;
+  $("game-empty").hidden = !!g;
+  const tag = $("game-tag");
+  setText(tag, g ? (g.live ? "En cours" : "Dernière partie") : "Aucune");
+  tag.style.setProperty("--c", g && g.live ? "var(--ok)" : g ? "var(--mauve)" : "var(--off)");
+  if (g) {
+    const done = g.presses + g.misses;
+    countTo($("game-pct"), done > 0 ? g.presses / done * 100 : null, v => String(Math.floor(v)));
+    setText($("game-map"), g.map);
+    const mods = $("game-mods");
+    mods.hidden = !g.mods || g.mods === "aucun";
+    setText(mods, g.mods || "");
+    const total = Math.max(g.objects, done, 1);
+    $("bar-hit").style.width = (g.presses / total * 100).toFixed(2) + "%";
+    $("bar-miss").style.width = (g.misses / total * 100).toFixed(2) + "%";
+    countTo($("g-presses"), g.presses);
+    countTo($("g-misses"), g.misses);
+    countTo($("g-objects"), g.objects);
   }
-
-  // Une fois la partie finie, la courbe montre toute la partie (moyennée par tranches).
-  const values = live ? errors : bucket(errors, 90);
-  const maxAbs = Math.max(...values.map(Math.abs));
-  const range = Math.max(10, Math.ceil(maxAbs / 5) * 5);
-  const pts = values.map((v, i) => [i / (values.length - 1) * 600, 80 - Math.max(-1, Math.min(1, v / range)) * 70]);
-  const d = smooth(pts);
-  line.setAttribute("d", d);
-  area.setAttribute("d", `${d} L600,160 L0,160 Z`);
-  setText($("axis-top"), `+${range} ms · tard`);
-  setText($("axis-bottom"), `−${range} ms · tôt`);
-
-  const [x, y] = pts[pts.length - 1];
-  marker.style.left = tip.style.left = (x / 600 * 100) + "%";
-  marker.style.top = tip.style.top = (y / 160 * 100) + "%";
-  setText(tip, (live ? "dernière frappe " : "fin ") + fmtMs(values[values.length - 1]) + " ms");
-  $("chart").setAttribute("aria-label", `${errors.length} écarts mesurés par osu!, entre −${range} et +${range} ms`);
-}
-
-// ---------------------------------------------------------------- anneaux
-const RING = 2 * Math.PI * 50;
-function setRing(el, value) {
-  const off = (RING * (1 - Math.max(0, Math.min(1, value)))).toFixed(2);
-  if (el.getAttribute("stroke-dashoffset") !== off) el.setAttribute("stroke-dashoffset", off);
-}
-function polar(angleDeg) {
-  const a = (angleDeg - 90) * Math.PI / 180;
-  return [60 + 50 * Math.cos(a), 60 + 50 * Math.sin(a)];
-}
-// Cadran de ±40 ms (le maximum de l'auto-réglage) sur ±150° : 0 en haut, plus tôt vers la droite.
-function setDial(ms) {
-  const angle = Math.max(-150, Math.min(150, ms / 40 * 150));
-  const [x, y] = polar(angle);
-  const knob = $("lat-knob");
-  knob.setAttribute("cx", x.toFixed(2));
-  knob.setAttribute("cy", y.toFixed(2));
-  const arc = $("lat-arc");
-  if (Math.abs(angle) < 1) { arc.setAttribute("d", ""); return; }
-  arc.setAttribute("d", `M60,10 A50,50 0 0 ${angle > 0 ? 1 : 0} ${x.toFixed(2)},${y.toFixed(2)}`);
-}
-
-// ---------------------------------------------------------------- historique
-function drawHistory(items) {
-  const bars = $("bars");
-  $("bars-empty").hidden = items.length > 0;
-  bars.hidden = items.length === 0;
-  bars.replaceChildren(...items.map((g, i) => {
-    const bar = document.createElement("div");
-    bar.className = "bar" + (i === items.length - 1 ? " last" : "") + (g.rate < 0.9 ? " low" : "");
-    bar.style.setProperty("--v", g.rate.toFixed(3));
-    const col = document.createElement("div"); col.className = "col";
-    const fill = document.createElement("div"); fill.className = "fill";
-    const tip = document.createElement("div"); tip.className = "tip"; tip.setAttribute("aria-hidden", "true");
-    const title = document.createElement("b"); title.textContent = `${pct(g.rate)} · ${g.map}`;
-    const sub = document.createElement("span");
-    sub.textContent = `${g.when} · ${g.presses} appuis, ${g.misses} ratés` +
-      (g.mods && g.mods !== "aucun" ? ` · ${g.mods}` : "") + (g.ur != null ? ` · UR ${Math.round(g.ur)}` : "");
-    tip.append(title, sub);
-    fill.append(tip);
-    col.append(fill);
-    const lbl = document.createElement("span"); lbl.className = "lbl"; lbl.textContent = g.time;
-    const sr = document.createElement("span"); sr.className = "sr-only";
-    sr.textContent = `${g.map}, ${g.when} : ${pct(g.rate)} des objets frappés, ${g.presses} appuis, ${g.misses} ratés.`;
-    bar.append(col, lbl, sr);
-    return bar;
-  }));
-  const avg = items.length ? items.reduce((s, g) => s + g.rate, 0) / items.length : 0;
-  setText($("hist-meta"), items.length
-    ? `${items.length} partie${items.length > 1 ? "s" : ""} · moyenne ${pct(avg)} frappés`
-    : "part des objets frappés");
-}
-
-// ---------------------------------------------------------------- journal
-const logColor = t =>
-  /erreur|impossible|introuvable|bloqu/i.test(t) ? "var(--red)" :
-  /attention|admin|ne répond|non enregistr|coupé/i.test(t) ? "var(--amber)" :
-  /^partie|appuis|relancée/i.test(t) ? "var(--cyan)" :
-  /activé|lancé|démarre|connecté/i.test(t) ? "var(--green)" : "var(--muted)";
-function drawLog(lines) {
-  $("log").replaceChildren(...lines.slice().reverse().map(l => {
-    const li = document.createElement("li");
-    const dot = document.createElement("span"); dot.className = "dot"; dot.style.setProperty("--c", logColor(l.text));
-    const t = document.createElement("span"); t.className = "t"; t.textContent = l.time;
-    const x = document.createElement("span"); x.className = "x"; x.textContent = l.text;
-    li.append(dot, t, x);
-    return li;
-  }));
-}
-
-// ---------------------------------------------------------------- état reçu d'Alpha
-function render(s) {
-  if (s.user !== user) { user = s.user || ""; tick(); }
-
-  // Phase
-  $("phase").style.setProperty("--c", colorOf[s.phaseState] || colorOf.off);
-  $("phase-dot").classList.toggle("pulse", !!s.playing);
-  setText($("phase-text"), s.phaseText);
-  setText($("status"), s.statusText);
-  $("alert").hidden = !s.warning;
-  if (s.warning) setText($("alert-text"), s.warning);
 
   // Système
   for (const [name, st] of [["osu", s.osu], ["tosu", s.tosu], ["alpha", s.alpha]]) {
-    $("row-" + name).style.setProperty("--c", colorOf[st.state]);
-    $(name + "-state").style.setProperty("--c", colorOf[st.state]);
-    setText($(name + "-state"), st.label);
+    $("row-" + name).querySelector(".ico").style.setProperty("--c", colorOf[st.state]);
+    const tg = $(name + "-state");
+    tg.style.setProperty("--c", colorOf[st.state]);
+    setText(tg, st.label);
     setText($(name + "-text"), st.text);
   }
   $("osu-launch").hidden = !s.osu.canLaunch;
   $("tosu-choose").hidden = !s.tosu.canChoose;
   const ready = [s.osu, s.tosu, s.alpha].filter(x => x.state === "ok").length;
   setText($("sys-meta"), `${ready}/3 prêts`);
-  $("toggle").classList.toggle("btn-primary", !s.on);
-  setText($("toggle-text"), s.on ? "Couper Alpha" : "Activer Alpha");
-  $("rail-power").dataset.on = String(s.on);
+}
 
-  // Partie et courbe
-  const g = s.game;
-  setText($("chart-kind"), g ? (g.live ? "En cours ·" : "Dernière partie ·") : "Écarts mesurés par osu!");
-  setText($("chart-map"), g ? g.map : "");
-  const mods = $("chart-mods");
-  mods.hidden = !g || !g.mods || g.mods === "aucun";
-  if (g) setText(mods, g.mods);
-  drawChart(g ? g.errors : [], !!(g && g.live));
+function drawTrend(animate) {
+  const items = S ? S.history.items.slice(-10) : [];
+  $("trend-body").hidden = items.length < 2;
+  $("trend-empty").hidden = items.length >= 2;
+  if (items.length < 2) return;
+  const rates = items.map(g => g.rate);
+  const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
+  countTo($("trend-avg"), avg * 100, v => String(Math.floor(v)));
+  const prev = S.history.items.slice(-20, -10);
+  if (prev.length) {
+    const pAvg = prev.reduce((a, g) => a + g.rate, 0) / prev.length;
+    const d = Math.round((avg - pAvg) * 1000) / 10;
+    setText($("trend-delta"), `${d >= 0 ? "▲ +" : "▼ "}${String(d).replace(".", ",")} pts sur les 10 d'avant`);
+  } else setText($("trend-delta"), "frappés en moyenne");
+  setText($("trend-meta"), `${items.length} dernières parties`);
+  // Échelle d'au moins 10 points, pour ne pas transformer 1 % d'écart en montagne.
+  const mid = (Math.min(...rates) + Math.max(...rates)) / 2;
+  const span = Math.max(0.1, Math.max(...rates) - Math.min(...rates)) * 1.2;
+  const pts = rates.map((r, i) => [i / (rates.length - 1) * 300, 46 - (r - mid) / span * 64]);
+  const d = smooth(pts);
+  const line = $("spark-line");
+  line.setAttribute("d", d);
+  $("spark-area").setAttribute("d", `${d} L300,92 L0,92 Z`);
+  if (animate && !still()) {
+    line.setAttribute("pathLength", "1");
+    line.style.strokeDasharray = "1"; line.style.strokeDashoffset = "1";
+    line.style.transition = "none";
+    void line.getBoundingClientRect();
+    line.style.transition = "stroke-dashoffset 1.3s cubic-bezier(.22,1,.36,1)";
+    line.style.strokeDashoffset = "0";
+    clearTimeout(line._h);
+    line._h = setTimeout(() => { line.style.transition = "none"; line.style.strokeDasharray = "none"; }, 1400);
+  }
+}
+
+// ---------------------------------------------------------------- Dashboard
+function rangeItems() {
+  const all = S ? S.history.items : [];
+  return range > 0 ? all.slice(-range) : all.slice();
+}
+let lastPerfKey = "";
+function drawDashboard(animate) {
+  const items = rangeItems();
+  const n = items.length;
+  if (animate) for (const id of ["t-count", "t-avg", "t-best", "t-ur"]) $(id)._v = null;
+
+  // Tuiles
+  countTo($("t-count"), n);
+  const all = S ? S.history.items.length : 0;
+  setText($("t-count-sub"), range > 0 && all > n ? `sur ${all} gardées` : n ? "toutes celles gardées" : "aucune pour l'instant");
+  const avg = n ? items.reduce((a, g) => a + g.rate, 0) / n : null;
+  countTo($("t-avg"), avg == null ? null : avg * 100, v => Math.floor(v) + " %");
+  const objs = items.reduce((a, g) => a + g.presses, 0);
+  setText($("t-avg-sub"), n ? `${objs.toLocaleString("fr-FR")} objets frappés` : "—");
+  const best = n ? items.reduce((b, g) => g.rate > b.rate ? g : b) : null;
+  countTo($("t-best"), best ? best.rate * 100 : null, v => Math.floor(v) + " %");
+  setText($("t-best-sub"), best ? best.map : "—");
+  const urs = items.map(g => g.ur).filter(v => v != null);
+  countTo($("t-ur"), urs.length ? urs.reduce((a, b) => a + b, 0) / urs.length : null);
+
+  // Courbe de performance
+  const perfKey = range + ":" + (S ? S.history.version : 0);
+  if (perfKey === lastPerfKey && !animate) return drawGames(items);
+  lastPerfKey = perfKey;
+  const empty = n < 2;
+  $("perf-empty").hidden = !empty;
+  const line = $("perf-line"), area = $("perf-area");
+  if (empty) {
+    line.setAttribute("d", ""); area.setAttribute("d", "");
+    $("perf-y").replaceChildren(); $("perf-x").replaceChildren(); $("perf-grid").replaceChildren();
+    $("perf").classList.remove("hovering");
+  } else {
+    const rates = items.map(g => g.rate * 100);
+    const lo = Math.max(0, Math.floor((Math.min(...rates) - 4) / 5) * 5);
+    const hi = 100;
+    const H = 270, top = 14, bottom = 256;
+    const y = v => bottom - (v - lo) / (hi - lo) * (bottom - top);
+    const pts = rates.map((v, i) => [i / (n - 1) * 1000, y(v)]);
+    const d = smooth(pts);
+    line.setAttribute("d", d);
+    area.setAttribute("d", `${d} L1000,${H} L0,${H} Z`);
+    perfPts = pts; perfItems = items;
+
+    const ticks = [];
+    for (let k = 0; k < 4; k++) ticks.push(Math.round(lo + (hi - lo) * k / 3));
+    const ns = "http://www.w3.org/2000/svg";
+    $("perf-grid").replaceChildren(...ticks.map(t => {
+      const l = document.createElementNS(ns, "line");
+      l.setAttribute("x1", 0); l.setAttribute("x2", 1000);
+      l.setAttribute("y1", y(t)); l.setAttribute("y2", y(t));
+      l.setAttribute("class", "grid-l");
+      return l;
+    }));
+    $("perf-y").replaceChildren(...ticks.map(t => {
+      const s = el("span", "y-lbl", t + " %");
+      s.style.top = (y(t) / H * 100) + "%";
+      return s;
+    }));
+    const every = Math.max(1, Math.ceil(n / 8));
+    const xs = [];
+    for (let i = 0; i < n; i += every) xs.push(i);
+    if (xs[xs.length - 1] !== n - 1 && n - 1 - xs[xs.length - 1] >= every / 2) xs.push(n - 1);
+    $("perf-x").replaceChildren(...xs.map(i => {
+      const s = el("span", null, n > 12 ? items[i].day : items[i].time);
+      s.style.left = (i / (n - 1) * 100) + "%";
+      return s;
+    }));
+    if (animate && !still()) { replay(line, "draw"); replay(area, "draw"); }
+  }
+  drawGames(items);
+}
+
+function drawGames(items) {
+  const list = items.slice().reverse();
+  const gk = list.map(g => g.when + g.rate).join("|");
+  if (gk !== lastGamesKey) {
+    lastGamesKey = gk;
+    $("games-empty").hidden = list.length > 0;
+    setText($("games-meta"), list.length ? `${list.length} partie${list.length > 1 ? "s" : ""}` : "");
+    $("games").replaceChildren(...list.map(g => {
+      const li = el("li");
+      const ic = el("span", "ico", g.mods && g.mods !== "aucun" ? g.mods.split(/[ ,]+/)[0].slice(0, 3) : "♪");
+      const tx = el("span", "txt");
+      tx.append(el("b", null, g.map), el("small", null, `${g.when}${g.mods && g.mods !== "aucun" ? " · " + g.mods : ""}`));
+      const end = el("span", "end");
+      const right = el("span");
+      right.append(el("b", "pct" + (g.rate < 0.9 ? " low" : ""), pctNum(g.rate) + " %"),
+        el("small", null, g.ur != null ? `UR ${Math.round(g.ur)}` : `${g.presses} / ${g.presses + g.misses}`));
+      end.append(right);
+      li.append(ic, tx, end);
+      return li;
+    }));
+  }
+}
+
+// Survol de la courbe : ligne pointillée, point et bulle, comme la référence.
+let perfPts = [], perfItems = [];
+$("perf").addEventListener("pointermove", e => {
+  if (perfPts.length < 2) return;
+  const box = $("perf").getBoundingClientRect();
+  const fx = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+  const i = Math.round(fx * (perfPts.length - 1));
+  const [x, y] = perfPts[i];
+  const g = perfItems[i];
+  const left = (x / 1000 * 100) + "%", top = (y / 270 * 100) + "%";
+  $("perf-hl").style.left = left;
+  $("perf-hd").style.left = left; $("perf-hd").style.top = top;
+  const tip = $("perf-ht");
+  tip.style.left = `clamp(90px, ${left}, calc(100% - 90px))`; tip.style.top = top;
+  setText($("perf-ht-when"), g.when);
+  const val = $("perf-ht-val");
+  val.replaceChildren(pctNum(g.rate) + " % frappés");
+  if (g.ur != null) val.append(el("span", "chip", "UR " + Math.round(g.ur)));
+  setText($("perf-ht-map"), g.map + (g.mods && g.mods !== "aucun" ? " · " + g.mods : ""));
+  $("perf").classList.add("hovering");
+});
+$("perf").addEventListener("pointerleave", () => $("perf").classList.remove("hovering"));
+
+function drawErrors(g) {
+  const errors = g ? g.errors : [];
+  const tag = $("err-tag");
+  setText(tag, g ? (g.live ? "En cours" : "Dernière partie") : "—");
+  tag.style.setProperty("--c", g && g.live ? "var(--ok)" : g ? "var(--mauve)" : "var(--off)");
   setText($("st-mean"), g && g.mean != null ? fmtMs(g.mean) + " ms" : "—");
   setText($("st-ur"), g && g.ur != null ? String(Math.round(g.ur)) : "—");
   setText($("st-count"), g && g.judged != null ? String(g.judged) : "—");
 
-  setText($("game-kind"), g ? (g.live ? "En cours" : "Dernière partie") : "Aucune partie");
-  const done = g ? g.presses + g.misses : 0;
-  const rate = done > 0 ? g.presses / done : 0;
-  setRing($("game-ring"), rate);
-  setText($("game-pct"), done > 0 ? pct(rate) : "—");
-  $("game-ring-box").setAttribute("aria-label", done > 0 ? `${pct(rate)} des objets frappés` : "Pas encore de partie");
-  setText($("g-presses"), String(g ? g.presses : 0));
-  setText($("g-misses"), String(g ? g.misses : 0));
-  setText($("g-objects"), String(g ? g.objects : 0));
-  $("g-progress").style.setProperty("--p", g && g.objects > 0 ? Math.min(1, done / g.objects).toFixed(3) : "0");
-  setText($("g-foot"), g ? g.foot : "Lance une map dans osu! pour commencer.");
+  const key = (g && g.live ? "L" : "S") + errors.length + ":" + (errors.length ? errors[errors.length - 1] : "");
+  if (key === lastErrKey) return;
+  lastErrKey = key;
+  const empty = errors.length < 2;
+  $("err-empty").hidden = !empty;
+  const line = $("err-line"), area = $("err-area");
+  if (empty) {
+    line.setAttribute("d", ""); area.setAttribute("d", "");
+    setText($("err-top"), "tard"); setText($("err-bottom"), "tôt");
+    return;
+  }
+  const values = g.live ? errors : bucket(errors, 90);
+  const maxAbs = Math.max(...values.map(Math.abs));
+  const r = Math.max(10, Math.ceil(maxAbs / 5) * 5);
+  const pts = values.map((v, i) => [i / (values.length - 1) * 600, 90 - Math.max(-1, Math.min(1, v / r)) * 78]);
+  const d = smooth(pts);
+  line.setAttribute("d", d);
+  area.setAttribute("d", `${d} L600,90 L0,90 Z`);
+  setText($("err-top"), `+${r} ms · tard`);
+  setText($("err-bottom"), `−${r} ms · tôt`);
+}
 
-  // Latence
-  setText($("lat-value"), fmtMs(s.latency));
-  setDial(s.latency);
-  $("lat-box").setAttribute("aria-label", `Latence apprise : ${fmtMs(s.latency)} ms`);
-  $("lat-reset").disabled = !s.canResetLatency;
-
-  // Réglages
+// ---------------------------------------------------------------- Alpha
+const RING_R = 50;
+function polar(angleDeg) {
+  const a = (angleDeg - 90) * Math.PI / 180;
+  return [60 + RING_R * Math.cos(a), 60 + RING_R * Math.sin(a)];
+}
+// Cadran de ±40 ms (le maximum de l'auto-réglage) sur ±150° : 0 en haut, plus tôt vers la droite.
+function setDial(ms) {
+  const angle = Math.max(-150, Math.min(150, ms / 40 * 150));
+  const [x, y] = polar(angle);
+  $("dial-knob").setAttribute("cx", x.toFixed(2));
+  $("dial-knob").setAttribute("cy", y.toFixed(2));
+  $("dial-arc").setAttribute("d", Math.abs(angle) < 1 ? "" :
+    `M60,10 A50,50 0 0 ${angle > 0 ? 1 : 0} ${x.toFixed(2)},${y.toFixed(2)}`);
+}
+function placeSegThumb() {
+  const inputs = [...document.querySelectorAll('input[name="output"]')];
+  const i = Math.max(0, inputs.findIndex(r => r.checked));
+  $("seg-thumb").style.transform = `translateX(${i * 100}%)`;
+}
+function drawAlpha(s) {
+  const on = isOn(s);
+  const wrap = $("orb-wrap");
+  wrap.dataset.on = String(on);
+  wrap.dataset.playing = String(!!s.playing);
+  setText($("orb-hint"), s.playing ? "En jeu" : on ? "Activé" : "Coupé");
+  setText($("alpha-title"), s.playing ? "Alpha joue en ce moment" : on ? "Alpha est activé" : "Alpha est coupé");
+  setText($("alpha-sub"), s.playing ? "Bouge la souris sur les cercles : il s'occupe des clics."
+    : on ? "Il frappera dès ta prochaine partie. Clique sur le cercle pour le couper."
+    : "Il ne touchera à rien. Clique sur le cercle pour le réactiver.");
   for (const r of document.querySelectorAll('input[name="output"]')) r.checked = r.value === s.output;
+  placeSegThumb();
+  countTo($("lat-value"), s.latency, fmtMs);
+  setDial(s.latency);
+  $("dial").setAttribute("aria-label", `Latence apprise : ${fmtMs(s.latency)} ms`);
+  $("lat-reset").disabled = !s.canResetLatency;
+}
+
+// ---------------------------------------------------------------- marche / arrêt
+function isOn(s) { return pendingOn != null && performance.now() < pendingUntil ? pendingOn : s.on; }
+function applyOn(on) {
+  document.body.dataset.on = String(on);
+  const p = $("power");
+  p.dataset.on = String(on);
+  p.setAttribute("aria-pressed", String(on));
+  setText($("power-label"), on ? "Activé" : "Coupé");
+  setText($("power-sub"), on ? "Clique pour couper" : "Clique pour activer");
+}
+function toggle(origin) {
+  const now = S ? isOn(S) : true;
+  pendingOn = !now;
+  pendingUntil = performance.now() + 1500;
+  applyOn(pendingOn);
+  if (S) { drawAlpha(S); drawHome(S); }
+  if (!still()) {
+    if (origin === "orb") {
+      const w = el("span", "orb-wave");
+      $("orb-wrap").append(w);
+      setTimeout(() => w.remove(), 1000);
+    }
+    const b = el("span", "burst");
+    $("power").append(b);
+    setTimeout(() => b.remove(), 750);
+  }
+  send("toggle");
+}
+$("power").addEventListener("click", () => toggle("menu"));
+$("orb").addEventListener("click", () => toggle("orb"));
+
+// ---------------------------------------------------------------- Rapport
+const GROUP_ICON = { "osu!": "target", "tosu": "plug" };
+let scanning = false;
+function drawReport(r) {
+  if (scanning) return;
+  const problems = r.problems;
+  const bad = r.items.some(c => c.state === "bad");
+  const badge = $("report-badge");
+  badge.hidden = problems === 0;
+  badge.classList.toggle("bad", bad);
+  setText(badge, String(problems));
+
+  const c = problems === 0 ? "var(--ok)" : bad ? "var(--bad)" : "var(--warn)";
+  $("sum-ico").style.setProperty("--c", c);
+  $("sum-use").setAttribute("href", problems === 0 ? "#i-ok" : bad ? "#i-bad" : "#i-warn");
+  setText($("sum-title"), problems === 0 ? "Tout fonctionne" : problems === 1 ? "1 point à corriger" : `${problems} points à corriger`);
+  setText($("sum-text"), `${r.ok} vérification${r.ok > 1 ? "s" : ""} sur ${r.total} au vert · dernière à ${r.checkedAt}` +
+    (problems ? " · le détail et la solution sont juste en dessous." : ""));
+
+  const key = JSON.stringify(r.items);
+  if (key === lastReportKey) return;
+  lastReportKey = key;
+  const groups = [];
+  for (const it of r.items) {
+    let g = groups.find(x => x.name === it.group);
+    if (!g) groups.push(g = { name: it.group, items: [] });
+    g.items.push(it);
+  }
+  let idx = 0;
+  const cards = groups.map((g, gi) => {
+    const card = el("article", "card");
+    card.style.setProperty("--i", gi + 1);
+    const head = el("header", "card-head");
+    const ic = el("span", "ico");
+    if (GROUP_ICON[g.name]) ic.append(icon(GROUP_ICON[g.name])); else ic.textContent = "α";
+    const okN = g.items.filter(x => x.state === "ok").length;
+    const meta = el("span", "meta", `${okN}/${g.items.length} au vert`);
+    head.append(ic, el("h2", null, g.name), meta);
+    const ul = el("ul", "checks");
+    for (const it of g.items) {
+      const li = el("li");
+      li.style.setProperty("--i", idx++);
+      li.style.setProperty("--c", colorOf[it.state]);
+      const st = el("span", "st");
+      st.append(icon(it.state === "ok" ? "ok" : it.state === "off" ? "off" : it.state === "bad" ? "bad" : "warn"));
+      const tx = el("span");
+      tx.append(el("b", null, it.title), el("span", "d", it.detail));
+      li.append(st, tx, el("span"));
+      if ((it.state === "warn" || it.state === "bad" || (it.state === "off" && it.action)) && it.fix) {
+        const fix = el("div", "fix");
+        fix.append(el("span", null, it.fix));
+        if (it.action) {
+          const b = el("button", "pill sm" + (it.state !== "off" ? " glow" : ""), it.actionLabel || "Réparer");
+          b.type = "button";
+          b.dataset.action = it.action;
+          fix.append(b);
+        }
+        li.append(fix);
+      }
+      ul.append(li);
+    }
+    card.append(head, ul);
+    return { card, size: g.items.length + 1.5 };
+  });
+  // Chaque groupe va dans la colonne la moins remplie.
+  const cols = [el("div", "report-col"), el("div", "report-col")], fill = [0, 0];
+  for (const c of cards) { const k = fill[0] <= fill[1] ? 0 : 1; cols[k].append(c.card); fill[k] += c.size; }
+  $("report-groups").replaceChildren(...cols);
+}
+$("recheck").addEventListener("click", () => {
+  scanning = true;
+  const btn = $("recheck");
+  btn.classList.add("spin");
+  $("summary").classList.add("scanning");
+  setText($("sum-title"), "Vérification…");
+  for (const u of document.querySelectorAll(".checks")) u.classList.add("scanning");
+  send("recheck");
+  setTimeout(() => {
+    scanning = false;
+    btn.classList.remove("spin");
+    $("summary").classList.remove("scanning");
+    lastReportKey = "";
+    if (S) drawReport(S.report);
+  }, 1100);
+});
+$("copy-report").addEventListener("click", () => {
+  send("copyReport");
+  toast("Rapport copié : colle-le où tu veux (Discord, message…).");
+});
+
+const logColor = t =>
+  /erreur|impossible|introuvable|bloqu/i.test(t) ? "var(--bad)" :
+  /attention|admin|ne répond|non enregistr|coupé/i.test(t) ? "var(--warn)" :
+  /^partie|appuis|relancée/i.test(t) ? "var(--mauve)" :
+  /activé|lancé|démarre|connecté|copié/i.test(t) ? "var(--ok)" : "var(--off)";
+let logCount = 0;
+function drawLog(lines) {
+  const fresh = lastLog >= 0 ? Math.max(0, lines.length - logCount) : 0;
+  logCount = lines.length;
+  $("log").replaceChildren(...lines.slice().reverse().map((l, i) => {
+    const li = el("li", i < fresh ? "new" : null);
+    const dot = el("span", "dot"); dot.style.setProperty("--c", logColor(l.text));
+    li.append(dot, el("span", "t", l.time), el("span", "x", l.text));
+    return li;
+  }));
+}
+
+// ---------------------------------------------------------------- état reçu d'Alpha
+function render(s) {
+  S = s;
+  if (s.user !== user) { user = s.user || ""; tick(); }
+  if (pendingOn != null && (s.on === pendingOn || performance.now() >= pendingUntil)) pendingOn = null;
+  applyOn(isOn(s));
+
+  $("phase-dot").style.setProperty("--c", colorOf[s.phaseState] || colorOf.off);
+  $("phase-dot").classList.toggle("pulse", !!s.playing);
+  setText($("phase-text"), s.phaseText);
+  $("alert").hidden = !s.warning;
+  if (s.warning) setText($("alert-text"), s.warning);
+  setText($("side-meta"), "Alpha " + (s.version || ""));
+  setText($("version"), s.version || "");
+
+  drawHome(s);
+  drawAlpha(s);
+  if (s.report) drawReport(s.report);
+
+  const newHistory = s.history.version !== lastHistory;
+  if (newHistory) { lastHistory = s.history.version; lastGamesKey = ""; }
+  if (newHistory || tab === "dash") drawDashboard(newHistory && tab === "dash");
+  if (newHistory) drawTrend(tab === "home");
+  if (tab === "dash") drawErrors(s.game);
+  if (s.log.version !== lastLog) { drawLog(s.log.lines); lastLog = s.log.version; }
+
   $("launch-osu").checked = s.launchOsu;
   setText($("tosu-path"), s.tosuPath);
-
-  // Listes (redessinées seulement quand elles changent)
-  if (s.history.version !== lastHistory) { lastHistory = s.history.version; drawHistory(s.history.items); }
-  if (s.log.version !== lastLog) { lastLog = s.log.version; drawLog(s.log.lines); }
+  setText($("set-osu"), s.osu.state === "ok" ? "osu! est ouvert." : s.osu.text);
+  $("set-osu-launch").disabled = !s.osu.canLaunch;
 }
 
 // ---------------------------------------------------------------- actions
 document.addEventListener("click", e => {
-  const action = e.target.closest("[data-action]");
-  if (action) { send(action.dataset.action); return; }
   const go = e.target.closest("[data-go]");
-  if (!go) return;
-  for (const b of document.querySelectorAll("[data-go]")) b.classList.toggle("is-active", b === go);
-  const card = $(go.dataset.go);
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  card.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest" });
-  card.classList.remove("flash");
-  void card.offsetWidth;
-  card.classList.add("flash");
+  if (go) { showTab(go.dataset.go); return; }
+  const nav = e.target.closest(".nav button");
+  if (nav) { showTab(nav.dataset.tab); return; }
+  const r = e.target.closest("[data-range]");
+  if (r) {
+    range = Number(r.dataset.range);
+    for (const b of document.querySelectorAll("[data-range]")) {
+      const on = b === r;
+      b.classList.toggle("filled", on);
+      b.setAttribute("aria-checked", String(on));
+    }
+    lastGamesKey = "";
+    drawDashboard(true);
+    return;
+  }
+  const action = e.target.closest("[data-action]");
+  if (!action) return;
+  if (action.dataset.action === "toggle") { toggle("menu"); return; }
+  send(action.dataset.action);
 });
 for (const r of document.querySelectorAll('input[name="output"]'))
-  r.addEventListener("change", () => { if (r.checked) send("output", { key: r.value }); });
+  r.addEventListener("change", () => { if (r.checked) { placeSegThumb(); send("output", { key: r.value }); } });
 $("launch-osu").addEventListener("change", e => send("launchOsuSetting", { value: e.target.checked }));
 document.addEventListener("contextmenu", e => e.preventDefault());
+requestAnimationFrame(movePill);
 
 if (host) {
   host.addEventListener("message", e => render(e.data));
   send("ready");
 }
+</script>
+
+<!-- Aperçu dans un navigateur (sans Alpha) : données fictives, pour travailler sur l'interface. -->
+<script>
+"use strict";
+if (!host) (() => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) / 1.2; };
+  const maps = ["Camellia - Exit This Earth's Atomosphere [Evolution]", "xi - Blue Zenith [FOUR DIMENSIONS]", "Halozy - Genryuu Kaiko [Higan Torrent]",
+    "IOSYS - Cirno's Perfect Math Class [Lunatic]", "Sota Fujimori - polygon [Expert]", "DragonForce - Through the Fire and Flames [Legend]",
+    "nekodex - new beginnings [Insane]", "Kurokotei - Galaxy Collapse [Galaxy]"];
+  const modsList = ["aucun", "aucun", "HR", "DT", "aucun", "HD,HR", "aucun"];
+  const now = new Date();
+  const fmtWhen = d => d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + ", " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const items = [];
+  for (let i = 0; i < 26; i++) {
+    const at = new Date(now - (26 - i) * 3.6e6 * (0.6 + rnd()));
+    const objects = 400 + Math.floor(rnd() * 900);
+    const rate = Math.min(1, 0.86 + rnd() * 0.12 + i * 0.0015);
+    const presses = Math.round(objects * rate);
+    items.push({ map: maps[i % maps.length], mods: modsList[i % modsList.length], rate: presses / objects, objects, presses, misses: objects - presses,
+      mean: Math.round(gauss() * 30) / 10, ur: 70 + rnd() * 45, outcome: "Partie terminée :", when: fmtWhen(at),
+      day: at.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), time: at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) });
+  }
+  const log = [];
+  const addLog = text => { log.push({ time: new Date().toLocaleTimeString("fr-FR"), text }); if (log.length > 80) log.shift(); st.log.version++; };
+  const ok = (group, title, detail) => ({ group, title, state: "ok", detail, fix: null, action: null, actionLabel: null });
+  const st = {
+    user: "adel", version: "1.0.0", phaseText: "Prêt", phaseState: "info", playing: false,
+    statusText: "Lance une map dans osu! : Alpha frappe dès que ton curseur est sur un cercle.", warning: null, on: true,
+    osu: { state: "ok", label: "Ouvert", text: "Le jeu tourne", canLaunch: false, canChoose: false },
+    tosu: { state: "ok", label: "Connecté", text: "Lit le jeu en direct", canLaunch: false, canChoose: false },
+    alpha: { state: "ok", label: "Actif", text: "Prêt à jouer", canLaunch: false, canChoose: false },
+    game: null, latency: 1.3, canResetLatency: true, output: "", launchOsu: true, tosuPath: "installé avec Alpha",
+    history: { version: 1, items },
+    report: { checkedAt: "", ok: 0, problems: 0, total: 0, items: [
+      ok("osu!", "osu! lazer installé", "C:\\Users\\adel\\AppData\\Local\\osulazer\\current\\osu!.exe"),
+      ok("osu!", "osu! ouvert", "Le jeu tourne."),
+      ok("osu!", "Droits d'osu!", "osu! et Alpha ont les mêmes droits."),
+      ok("osu!", "Fenêtre d'osu!", "Trouvée : les positions suivent sa taille et sa place."),
+      { group: "osu!", title: "Bibliothèque de maps", state: "warn", detail: "Base de lazer (client.realm) introuvable.",
+        fix: "Alpha lira les maps uniquement par tosu. Si lazer garde ses données ailleurs, vérifie storage.ini dans %AppData%\\osu.", action: null, actionLabel: null },
+      ok("tosu", "tosu trouvé", "Installé avec Alpha."),
+      ok("tosu", "tosu en marche", "Lancé par Alpha en arrière-plan."),
+      ok("tosu", "Lecture du jeu", "tosu envoie l'état d'osu! (127.0.0.1:24050)."),
+      ok("Alpha", "Réglages (alpha.json)", "Lus et enregistrés normalement."),
+      ok("Alpha", "Dossier des logs", "C:\\Users\\adel\\AppData\\Local\\Alpha\\Alpha logs"),
+      ok("Alpha", "Moteur de jeu", "Aucune erreur depuis le démarrage."),
+      ok("Alpha", "Alpha activé", "Alpha frappera à la prochaine partie."),
+      ok("Alpha", "Affichage (WebView2)", "Version 143.0.3650.75."),
+    ] },
+    log: { version: 0, lines: log },
+  };
+  const last = items[items.length - 1];
+  st.game = { live: false, map: last.map, mods: last.mods, objects: last.objects, presses: last.presses, misses: last.misses, judged: last.presses,
+    mean: last.mean, ur: last.ur, errors: Array.from({ length: 300 }, () => gauss() * 9), foot: "" };
+  addLog("Alpha démarre."); addLog("osu! lancé."); addLog("tosu lancé en arrière-plan (il s'arrêtera avec Alpha).");
+
+  function refreshReport() {
+    const r = st.report;
+    const sw = r.items.find(c => c.title === "Alpha activé");
+    Object.assign(sw, st.on ? { state: "ok", detail: "Alpha frappera à la prochaine partie.", fix: null, action: null, actionLabel: null }
+      : { state: "warn", detail: "Alpha est coupé : il ne frappera pas.", fix: "Active-le avec le bouton du menu.", action: "toggle", actionLabel: "Activer Alpha" });
+    r.ok = r.items.filter(c => c.state === "ok").length;
+    r.problems = r.items.filter(c => c.state === "warn" || c.state === "bad").length;
+    r.total = r.items.length;
+    r.checkedAt = new Date().toLocaleTimeString("fr-FR");
+  }
+  function phase() {
+    if (st.playing) Object.assign(st, { phaseText: "En jeu", phaseState: "ok", statusText: "Alpha joue : bouge la souris, il s'occupe des clics." });
+    else if (!st.on) Object.assign(st, { phaseText: "Coupé", phaseState: "warn", statusText: "Alpha est coupé : réactive-le avec le bouton du menu." });
+    else Object.assign(st, { phaseText: "Prêt", phaseState: "info", statusText: "Lance une map dans osu! : Alpha frappe dès que ton curseur est sur un cercle." });
+    st.alpha = !st.on ? { state: "warn", label: "Coupé", text: "Active-le depuis le menu" }
+      : st.playing ? { state: "ok", label: "Joue", text: "Frappe pour toi" } : { state: "ok", label: "Actif", text: "Prêt à jouer" };
+  }
+  send = (type, extra) => {
+    if (type === "toggle") { st.on = !st.on; addLog(st.on ? "Alpha activé." : "Alpha coupé."); }
+    else if (type === "output") st.output = extra.key;
+    else if (type === "resetLatency") { st.latency = 0; st.canResetLatency = false; addLog("Latence remise à 0 : Alpha la réapprendra pendant les prochaines parties."); }
+    else if (type === "launchOsuSetting") st.launchOsu = extra.value;
+    else if (type === "copyReport") addLog("Rapport copié dans le presse-papiers.");
+    else if (type === "recheck") refreshReport();
+    phase(); refreshReport();
+    setTimeout(() => render(st), 60);
+  };
+
+  // Une partie simulée toutes les 40 secondes environ.
+  let t = 0, live = null;
+  setInterval(() => {
+    t++;
+    if (!live && t % 160 === 24 && st.on && !window.__still) {
+      const map = maps[Math.floor(rnd() * maps.length)];
+      live = { map, mods: "HR", objects: 520, presses: 0, misses: 0, errors: [] };
+      st.playing = true; addLog(`Partie : ${map}`);
+    }
+    if (live) {
+      for (let k = 0; k < 3; k++) {
+        if (rnd() < 0.965) { live.presses++; live.errors.push(gauss() * 8 + 1.5); } else live.misses++;
+      }
+      st.game = { live: true, map: live.map, mods: live.mods, objects: live.objects, presses: live.presses, misses: live.misses,
+        judged: live.errors.length, mean: live.errors.reduce((a, b) => a + b, 0) / live.errors.length,
+        ur: 10 * Math.sqrt(live.errors.reduce((a, b) => a + b * b, 0) / live.errors.length), errors: live.errors.slice(-60), foot: "" };
+      if (live.presses + live.misses >= live.objects || !st.on) {
+        const at = new Date();
+        items.push({ map: live.map, mods: live.mods, rate: live.presses / (live.presses + live.misses), objects: live.objects, presses: live.presses,
+          misses: live.misses, mean: st.game.mean, ur: st.game.ur, outcome: "", when: fmtWhen(at),
+          day: at.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }), time: at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) });
+        if (items.length > 40) items.shift();
+        st.history.version++;
+        st.game = Object.assign({}, st.game, { live: false, errors: live.errors });
+        addLog(`Partie terminée : ${live.presses} appuis, ${live.misses} ratés.`);
+        live = null; st.playing = false;
+      }
+    }
+    phase();
+    render(st);
+  }, 250);
+
+  // Pour les captures : window.demo(patch) fixe un état.
+  window.demo = patch => { Object.assign(st, typeof patch === "function" ? patch(st) : patch); refreshReport(); render(st); };
+  window.demoStill = () => { window.__still = true; };
+  window.demoShow = showTab;
+  phase(); refreshReport();
+  render(st);
+})();
 </script>
 </body>
 </html>

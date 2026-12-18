@@ -43,13 +43,22 @@ Bureau et dans le menu Démarrer. `-TosuDir` copie tosu à côté d'Alpha ; les 
 ### Application (`Alpha.exe`)
 
 Un double-clic suffit : Alpha ouvre osu! (réglable), lance tosu en arrière-plan (fermé avec Alpha) et joue
-partie après partie. Le tableau de bord montre l'état d'osu!, de tosu et d'Alpha, la partie en cours avec la
-courbe des écarts mesurés par osu! (écart moyen, unstable rate), la latence apprise, l'historique des
-dernières parties (`history.json`) et le journal. Réglages : sortie (clic gauche, Z ou X), lancement d'osu!,
-chemin de tosu, remise à zéro de la latence.
+partie après partie. Le bouton en bas du menu active ou coupe Alpha. L'application a cinq onglets :
 
-L'interface est une page HTML (`Alpha.App/ui/index.html`, intégrée à l'exe) affichée par WebView2,
-déjà présent dans Windows 10 et 11. `ALPHA_DEVTOOLS=1` active les outils de développement.
+- **Accueil** : l'état d'Alpha, la partie en cours (ou la dernière), osu! / tosu / Alpha, la tendance récente ;
+- **Dashboard** : statistiques et courbe de toutes les parties gardées (`history.json`), écarts mesurés par osu!
+  (écart moyen, unstable rate), liste des parties ;
+- **Alpha** : marche / arrêt, sortie (clic gauche, Z ou X), latence apprise et sa remise à zéro ;
+- **Rapport** : vérifie osu!, tosu, la bibliothèque de maps, les réglages, les logs et le moteur ; pour chaque
+  problème, dit quoi faire (souvent réparable d'un clic). « Copier le rapport » met le tout en texte dans le
+  presse-papiers, prêt à envoyer quand on demande de l'aide. Le journal en direct est en dessous ;
+- **Réglages** : lancement d'osu!, chemin de tosu, dossier des logs.
+
+Ouverte dans un navigateur, `Alpha.App/ui/index.html` s'affiche avec des données fictives (pratique pour
+travailler sur l'interface).
+
+L'interface est une page HTML (`Alpha.App/ui/index.html`, intégrée à l'exe avec sa police, `ui/fonts.css`)
+affichée par WebView2, déjà présent dans Windows 10 et 11. `ALPHA_DEVTOOLS=1` active les outils de développement.
 
 ### Console (`Alpha.Cli.exe`)
 

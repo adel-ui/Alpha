@@ -14,12 +14,12 @@ namespace Alpha.App;
 /// montrée par WebView2 : la fenêtre lui envoie l'état 4 fois par seconde et reçoit ses actions.
 /// Fermer la fenêtre arrête Alpha et tosu.
 /// </summary>
-sealed class MainForm : Form
+sealed partial class MainForm : Form
 {
     private static readonly Color Bg = Color.FromArgb(5, 8, 15);
     private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
     private const int LiveChartPoints = 60;
-    private const int HistoryBars = 14;
+    private const int HistoryItems = GameHistory.MaxEntries;
     private const int LogLines = 80;
 
     private readonly string _baseDir = AppContext.BaseDirectory;
@@ -57,6 +57,7 @@ sealed class MainForm : Form
             MessageBox.Show($"alpha.json illisible ({e.Message}). Réglages par défaut utilisés.", "Alpha",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             settings = new AlphaSettings();
+            _settingsLoadError = e.Message;
         }
         _store = new SettingsStore(settings, settingsPath);
         _history = new GameHistory(Path.Combine(_baseDir, "history.json"));
@@ -141,7 +142,11 @@ sealed class MainForm : Form
             }
             catch (Exception e)
             {
-                OnUi(() => Log($"Erreur : {e.Message} (Alpha continue)"));
+                OnUi(() =>
+                {
+                    Log($"Erreur : {e.Message} (Alpha continue)");
+                    RecordError(e.Message);
+                });
                 try { File.AppendAllText(Path.Combine(_logDir, "erreurs.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {e}\n"); }
                 catch (IOException) { }
                 Thread.Sleep(1000);
@@ -167,6 +172,7 @@ sealed class MainForm : Form
         {
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(_baseDir, "WebView2"));
             await _web.EnsureCoreWebView2Async(env);
+            _webViewVersion = env.BrowserVersionString;
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -211,10 +217,20 @@ sealed class MainForm : Form
         core.NavigateToString(LoadPage());
     }
 
+    private const string FontsLink = "<link rel=\"stylesheet\" href=\"fonts.css\">";
+
+    /// <summary>La page, avec ses polices intégrées (NavigateToString ne peut pas charger d'autre fichier).</summary>
     private static string LoadPage()
     {
-        using var stream = typeof(MainForm).Assembly.GetManifestResourceStream("index.html")
-            ?? throw new InvalidOperationException("index.html manque dans l'exe.");
+        var page = ReadResource("index.html") ?? throw new InvalidOperationException("index.html manque dans l'exe.");
+        var fonts = ReadResource("fonts.css");
+        return fonts is null ? page : page.Replace(FontsLink, $"<style>{fonts}</style>");
+    }
+
+    private static string? ReadResource(string name)
+    {
+        using var stream = typeof(MainForm).Assembly.GetManifestResourceStream(name);
+        if (stream is null) return null;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
@@ -257,6 +273,12 @@ sealed class MainForm : Form
                 Directory.CreateDirectory(_logDir);
                 Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_logDir}\"") { UseShellExecute = true })?.Dispose();
                 break;
+            case "recheck":
+                RequestDiagnostic();
+                break;
+            case "copyReport":
+                CopyReport();
+                break;
         }
         PushState();
     }
@@ -293,6 +315,7 @@ sealed class MainForm : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         _store.Update(s => s with { TosuPath = dialog.FileName });
         StartTosu();
+        RequestDiagnostic();
     }
 
     private void SetOutput(string key)
@@ -366,7 +389,7 @@ sealed class MainForm : Form
             : tosuUp && !_osuRunning ? Status("off", "En attente", "Attend qu'osu! soit ouvert")
             : tosuUp ? Status("warn", "Muet", "Ne répond plus")
             : Status("bad", "Introuvable", "Choisis tosu.exe", canChoose: true);
-        var alpha = !on ? Status("warn", "Coupé", "F8 pour le remettre")
+        var alpha = !on ? Status("warn", "Coupé", "Active-le depuis le menu")
             : phase == AlphaPhase.Playing ? Status("ok", "Joue", "Frappe pour toi")
             : Status("ok", "Actif", "Prêt à jouer");
 
@@ -374,10 +397,10 @@ sealed class MainForm : Form
         {
             AlphaPhase.WaitingForTosu => ("Démarrage", "warn", "Démarrage de tosu…"),
             AlphaPhase.Playing when on => ("En jeu", "ok", "Alpha joue : bouge la souris, il s'occupe des clics."),
-            AlphaPhase.Playing => ("En jeu · coupé", "warn", "Alpha est coupé pour cette partie : F8 pour le remettre."),
+            AlphaPhase.Playing => ("En jeu · coupé", "warn", "Alpha est coupé pour cette partie : réactive-le depuis le menu."),
             AlphaPhase.Paused => ("Pause", "warn", "Partie en pause."),
             AlphaPhase.Stopped => ("Arrêté", "off", "Alpha est arrêté."),
-            _ when !on => ("Coupé", "warn", "Alpha est coupé : F8 pour le remettre."),
+            _ when !on => ("Coupé", "warn", "Alpha est coupé : réactive-le avec le bouton du menu."),
             _ when !_osuRunning => ("En attente d'osu!", "off", "Ouvre osu! : Alpha jouera dès que tu lanceras une map."),
             _ => ("Prêt", "info", "Lance une map dans osu! : Alpha frappe dès que ton curseur est sur un cercle."),
         };
@@ -385,6 +408,7 @@ sealed class MainForm : Form
         return new
         {
             user = Environment.UserName,
+            version = Application.ProductVersion.Split('+')[0],
             phaseText,
             phaseState,
             playing = phase == AlphaPhase.Playing && on,
@@ -405,18 +429,23 @@ sealed class MainForm : Form
             history = new
             {
                 version = _history.Version,
-                items = _history.Items.TakeLast(HistoryBars).Select(h => new
+                items = _history.Items.TakeLast(HistoryItems).Select(h => new
                 {
                     map = h.Map,
                     mods = h.Mods,
                     rate = h.HitRate,
+                    objects = h.Objects,
                     presses = h.Presses,
                     misses = h.Misses,
+                    mean = h.MeanErrorMs is double m ? Math.Round(m, 1) : (double?)null,
                     ur = h.UnstableRate,
+                    outcome = h.Outcome,
                     when = h.At.ToString("ddd d MMM, HH:mm", French),
+                    day = h.At.ToString("d MMM", French),
                     time = h.At.ToString("HH:mm", French),
                 }),
             },
+            report = BuildReport(),
             log = new
             {
                 version = _logVersion,
