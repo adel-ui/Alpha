@@ -7,3 +7,5 @@ dist/
 TestResults/
 alpha.json
 Alpha logs/
+history.json
+WebView2/

@@ -48,6 +48,8 @@ public readonly record struct MissRecord(int NoteIndex, double TimeMs, double Cl
 /// puis dans Téléchargements.
 /// AutoTune : en mode automatique, corrige la latence d'après les écarts mesurés par osu!.
 /// ClockOffsetMs : correction de latence retenue (plus = cliquer plus tôt), mise à jour après chaque partie.
+/// OutputKey : vide = clic gauche ; sinon la touche à frapper (lettre ou chiffre, ex. "Z").
+/// LaunchOsu : l'application lance osu! s'il n'est pas ouvert. OsuPath : son chemin (vide = installation standard).
 /// </summary>
 public sealed record AlphaSettings(
     double MaxEarlyMs = 50,
@@ -59,4 +61,11 @@ public sealed record AlphaSettings(
     string TosuAddress = "127.0.0.1:24050",
     bool AutoTune = true,
     double ClockOffsetMs = 0,
-    string TosuPath = "");
+    string TosuPath = "",
+    string OutputKey = "",
+    bool LaunchOsu = true,
+    string OsuPath = "")
+{
+    /// <summary>La touche de sortie, ou null pour le clic gauche.</summary>
+    public char? OutputChar => OutputKey.Length == 1 ? char.ToUpperInvariant(OutputKey[0]) : null;
+}

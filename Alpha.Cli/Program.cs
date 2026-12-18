@@ -34,14 +34,16 @@ static int Run(string[] args)
         return 0;
     }
 
+    // alpha.json à côté de l'exe ; créé avec les valeurs par défaut s'il manque.
     var settingsPath = Path.Combine(AppContext.BaseDirectory, "alpha.json");
-    var settings = LoadSettings(settingsPath);
+    var store = new SettingsStore(SettingsLoader.LoadOrCreate(settingsPath), settingsPath);
+    var settings = store.Current;
 
     if (!o.Offline)
     {
         if (!OperatingSystem.IsWindows())
             throw new InvalidOperationException("Le mode live ne marche que sous Windows.");
-        return LiveSession.Run(o, settings, settingsPath);
+        return LiveSession.Run(o, store);
     }
 
     var loaded = LazerSession.LoadLastPlayed(o.DataDir, o.Mods);
@@ -56,17 +58,6 @@ static int Run(string[] args)
     Console.WriteLine(o.Replay is null ? "Simulation (curseur parfait, 1920×1080)." : $"Rejeu : {o.Replay}");
     Report.PrintResult(engine);
     return 0;
-}
-
-/// <summary>alpha.json à côté de l'exe ; créé avec les valeurs par défaut s'il manque.</summary>
-static AlphaSettings LoadSettings(string path)
-{
-    if (File.Exists(path)) return SettingsLoader.Load(path);
-
-    var defaults = new AlphaSettings();
-    try { SettingsLoader.Save(defaults, path); }
-    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* dossier en lecture seule */ }
-    return defaults;
 }
 
 /// <summary>Curseur qui saute sur chaque objet à son instant exact, échantillonné chaque ms.</summary>

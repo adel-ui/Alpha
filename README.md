@@ -29,7 +29,29 @@ jusqu'au bout, spinners tenus pendant toute leur durée.
 
 Les positions suivent la fenêtre d'osu! (taille, position, échelle Windows). Les clics ne partent que si osu! est au premier plan.
 
+## Installation
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 [-TosuDir <dossier de tosu.exe>] [-MigrateFrom <ancien dossier>]
+```
+
+Installe Alpha dans `%LocalAppData%\Alpha` (sans droits administrateur), avec un raccourci « Alpha » sur le
+Bureau et dans le menu Démarrer. `-TosuDir` copie tosu à côté d'Alpha ; les réglages déjà présents sont gardés.
+
 ## Utilisation
+
+### Application (`Alpha.exe`)
+
+Un double-clic suffit : Alpha ouvre osu! (réglable), lance tosu en arrière-plan (fermé avec Alpha) et joue
+partie après partie. Le tableau de bord montre l'état d'osu!, de tosu et d'Alpha, la partie en cours avec la
+courbe des écarts mesurés par osu! (écart moyen, unstable rate), la latence apprise, l'historique des
+dernières parties (`history.json`) et le journal. Réglages : sortie (clic gauche, Z ou X), lancement d'osu!,
+chemin de tosu, remise à zéro de la latence.
+
+L'interface est une page HTML (`Alpha.App/ui/index.html`, intégrée à l'exe) affichée par WebView2,
+déjà présent dans Windows 10 et 11. `ALPHA_DEVTOOLS=1` active les outils de développement.
+
+### Console (`Alpha.Cli.exe`)
 
 ```
 Alpha.Cli.exe                 mode live, clic gauche
@@ -48,7 +70,10 @@ Réglages fins dans `alpha.json` à côté de l'exe (fenêtre de frappe, durée 
 
 ```
 dotnet test Alpha.sln
+dotnet publish Alpha.App/Alpha.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 dotnet publish Alpha.Cli/Alpha.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
+
+`scripts\install.ps1` fait ces deux publications puis installe.
 
 Utilisation hors ligne uniquement : un outil d'aide à la frappe est interdit en partie classée.

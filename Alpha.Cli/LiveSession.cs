@@ -12,27 +12,33 @@ using Alpha.Core;
 [SupportedOSPlatform("windows")]
 static class LiveSession
 {
-    public static int Run(CliOptions o, AlphaSettings settings, string settingsPath)
+    public static int Run(CliOptions o, SettingsStore store)
     {
+        using var instance = new Mutex(true, AlphaInstance.MutexName, out bool first);
+        if (!first)
+        {
+            Console.WriteLine("Alpha est déjà ouvert (application ou console) : ferme-le d'abord.");
+            return 1;
+        }
+
+        var settings = store.Current;
         WindowsDesktop.EnableDpiAwareness();
 
         // Avec tosu : mode automatique (pas de frappe de calage). Sans : mode manuel ci-dessous.
         if (WindowsDesktop.IsOsuElevated() && !Environment.IsPrivilegedProcess)
         {
-            Console.WriteLine("ATTENTION : osu! tourne en ADMINISTRATEUR, pas Alpha. Windows empêche alors tosu de lire");
-            Console.WriteLine("le jeu et bloque les clics d'Alpha. Solution : propriétés d'osu! > Compatibilité >");
-            Console.WriteLine("décocher « Exécuter ce programme en tant qu'administrateur », puis relancer osu!.");
-            Console.WriteLine("(Ou lancer Alpha en administrateur.)");
+            Console.WriteLine("ATTENTION : " + AlphaInstance.ElevatedOsuWarning);
             Console.WriteLine();
         }
 
         var local = Stopwatch.StartNew();
         using var tosu = new TosuClient(settings.TosuAddress, local);
         tosu.Start();
-        using var launched = LaunchTosuIfNeeded(settings);
+        using var launched = TosuLauncher.EnsureRunning(settings.TosuPath, AppContext.BaseDirectory,
+            Path.Combine(SessionLog.DefaultDirectory, "tosu.log"), text => Console.WriteLine(text));
         Console.WriteLine(launched is null ? "Connexion à tosu..." : "Démarrage de tosu (quelques secondes)...");
         if (tosu.WaitForData(TimeSpan.FromSeconds(launched is null ? 3 : 25)))
-            return AutoSession.Run(tosu, local, o, settings, settingsPath);
+            return AutoSession.Run(tosu, local, o, store);
 
         Console.WriteLine("tosu ne répond pas : MODE MANUEL (tu frappes la 1re note pour caler Alpha).");
         Console.WriteLine(launched is null
@@ -50,7 +56,7 @@ static class LiveSession
 
             while (!Console.KeyAvailable)
             {
-                if (tosu.MessageCount > 0) return AutoSession.Run(tosu, local, o, settings, settingsPath);
+                if (tosu.MessageCount > 0) return AutoSession.Run(tosu, local, o, store);
                 Thread.Sleep(50);
             }
             var key = Console.ReadKey(intercept: true).Key;
@@ -63,41 +69,6 @@ static class LiveSession
             if (key != ConsoleKey.Enter) continue;
 
             PlayOnce(loaded, o, settings);
-        }
-    }
-
-    /// <summary>
-    /// Lance tosu caché s'il ne tourne pas déjà. Retourne le lanceur (qui arrête tosu avec Alpha),
-    /// ou null si tosu tournait déjà ou est introuvable.
-    /// </summary>
-    private static TosuLauncher? LaunchTosuIfNeeded(AlphaSettings settings)
-    {
-        if (TosuLauncher.IsRunning())
-        {
-            Console.WriteLine("tosu est déjà ouvert : Alpha l'utilise.");
-            return null;
-        }
-
-        var exe = TosuLauncher.Find(settings.TosuPath, AppContext.BaseDirectory);
-        if (exe is null)
-        {
-            Console.WriteLine(settings.TosuPath.Length > 0
-                ? $"tosu.exe introuvable à l'emplacement réglé : {settings.TosuPath}"
-                : "tosu.exe introuvable (ni à côté d'Alpha, ni dans Téléchargements).");
-            return null;
-        }
-
-        try
-        {
-            var logPath = Path.Combine(AppContext.BaseDirectory, "Alpha logs", "tosu.log");
-            var launcher = TosuLauncher.Start(exe, logPath);
-            Console.WriteLine($"tosu lancé en arrière-plan ({exe}). Il s'arrêtera avec Alpha.");
-            return launcher;
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
-        {
-            Console.WriteLine($"Impossible de lancer tosu : {e.Message}");
-            return null;
         }
     }
 

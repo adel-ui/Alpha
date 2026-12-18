@@ -254,6 +254,37 @@ public class TosuTests
     }
 
     [Fact]
+    public void Settings_store_saves_each_change_and_notifies()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"alpha-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new SettingsStore(new AlphaSettings(), path);
+            AlphaSettings? notified = null;
+            store.Changed += s => notified = s;
+
+            Assert.Null(store.Update(s => s with { OutputKey = "Z", ClockOffsetMs = 1.3 }));
+            Assert.Equal('Z', store.Current.OutputChar);
+            Assert.Equal(store.Current, notified);
+            Assert.Equal(store.Current, SettingsLoader.Load(path));
+
+            notified = null;
+            store.Update(s => s); // rien ne change : ni écriture ni notification
+            Assert.Null(notified);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Output_key_must_be_empty_or_one_letter_or_digit()
+    {
+        Assert.Null(SettingsLoader.Parse("""{ "OutputKey": "" }""").OutputChar);
+        Assert.Equal('X', SettingsLoader.Parse("""{ "OutputKey": "x" }""").OutputChar);
+        Assert.Throws<InvalidDataException>(() => SettingsLoader.Parse("""{ "OutputKey": "ZX" }"""));
+        Assert.Throws<InvalidDataException>(() => SettingsLoader.Parse("""{ "OutputKey": "!" }"""));
+    }
+
+    [Fact]
     public void Old_settings_files_get_the_new_defaults()
     {
         var s = SettingsLoader.Parse("""{ "MaxEarlyMs": 50, "SyncRadiusFactor": 2 }""");

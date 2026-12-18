@@ -43,5 +43,50 @@ public static class SettingsLoader
             throw new InvalidDataException("TosuAddress ne peut pas être vide (par défaut 127.0.0.1:24050).");
         if (Math.Abs(s.ClockOffsetMs) > 200)
             throw new InvalidDataException("ClockOffsetMs doit rester entre -200 et 200.");
+        if (s.OutputKey.Length > 1 || (s.OutputKey.Length == 1 && !char.IsAsciiLetterOrDigit(s.OutputKey[0])))
+            throw new InvalidDataException("OutputKey : vide (clic gauche) ou une lettre / un chiffre (ex. \"Z\").");
+    }
+
+    /// <summary>Charge le fichier, ou le crée avec les valeurs par défaut s'il manque.</summary>
+    public static AlphaSettings LoadOrCreate(string path)
+    {
+        if (File.Exists(path)) return Load(path);
+        var defaults = new AlphaSettings();
+        try { Save(defaults, path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* dossier en lecture seule */ }
+        return defaults;
+    }
+}
+
+/// <summary>
+/// Réglages partagés entre la fenêtre et la boucle de jeu : lecture à tout moment,
+/// modification sous verrou, enregistrée aussitôt dans le fichier.
+/// </summary>
+public sealed class SettingsStore(AlphaSettings initial, string path)
+{
+    private readonly object _lock = new();
+    private volatile AlphaSettings _current = initial;
+
+    public string Path { get; } = path;
+    public AlphaSettings Current => _current;
+
+    /// <summary>Appelé après chaque modification, avec les nouveaux réglages.</summary>
+    public event Action<AlphaSettings>? Changed;
+
+    /// <summary>Applique la modification et l'enregistre. Retourne le message d'erreur si l'écriture échoue.</summary>
+    public string? Update(Func<AlphaSettings, AlphaSettings> change)
+    {
+        AlphaSettings next;
+        string? error = null;
+        lock (_lock)
+        {
+            next = change(_current);
+            if (next == _current) return null;
+            _current = next;
+            try { SettingsLoader.Save(next, Path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { error = e.Message; }
+        }
+        Changed?.Invoke(next);
+        return error;
     }
 }

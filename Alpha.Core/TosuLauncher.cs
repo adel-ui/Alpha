@@ -51,7 +51,46 @@ public sealed class TosuLauncher : IDisposable
         _log = log;
     }
 
-    public static bool IsRunning() => Process.GetProcessesByName("tosu").Length > 0;
+    public static bool IsRunning()
+    {
+        var procs = Process.GetProcessesByName("tosu");
+        foreach (var p in procs) p.Dispose();
+        return procs.Length > 0;
+    }
+
+    /// <summary>
+    /// Lance tosu caché s'il ne tourne pas déjà. Retourne le lanceur (qui arrête tosu avec Alpha),
+    /// ou null si tosu tournait déjà, est introuvable ou n'a pas pu démarrer (expliqué via info).
+    /// </summary>
+    public static TosuLauncher? EnsureRunning(string? tosuPath, string alphaDir, string logPath, Action<string> info)
+    {
+        if (IsRunning())
+        {
+            info("tosu est déjà ouvert : Alpha l'utilise.");
+            return null;
+        }
+
+        var exe = Find(tosuPath, alphaDir);
+        if (exe is null)
+        {
+            info(!string.IsNullOrWhiteSpace(tosuPath)
+                ? $"tosu.exe introuvable à l'emplacement réglé : {tosuPath}"
+                : "tosu.exe introuvable (ni à côté d'Alpha, ni dans Téléchargements).");
+            return null;
+        }
+
+        try
+        {
+            var launcher = Start(exe, logPath);
+            info("tosu lancé en arrière-plan (il s'arrêtera avec Alpha).");
+            return launcher;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            info($"Impossible de lancer tosu : {e.Message}");
+            return null;
+        }
+    }
 
     /// <summary>
     /// tosu.exe : chemin réglé (TosuPath), sinon à côté d'Alpha (ou dans un sous-dossier tosu),

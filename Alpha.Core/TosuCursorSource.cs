@@ -13,14 +13,49 @@ public enum TosuStop
     Restarted,
     /// <summary>Le jeu est en pause ou charge : le temps de la map ne bouge plus.</summary>
     Paused,
-    /// <summary>Le joueur a coupé Alpha avec F8.</summary>
+    /// <summary>Alpha est coupé (F8 ou bouton de la fenêtre).</summary>
     Disabled,
+    /// <summary>Alpha se ferme.</summary>
+    Stopped,
+}
+
+/// <summary>
+/// Interrupteur d'Alpha, partagé entre la fenêtre (bouton) et le jeu (F8).
+/// PollHotkey ne doit être appelé que depuis la boucle de jeu.
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class AlphaSwitch
+{
+    private readonly KeyWatcher _f8 = new(VirtualKeys.F8);
+    private volatile bool _on = true;
+
+    public bool On
+    {
+        get => _on;
+        set
+        {
+            if (_on == value) return;
+            _on = value;
+            Changed?.Invoke(value);
+        }
+    }
+
+    public event Action<bool>? Changed;
+
+    public void Toggle() => On = !On;
+
+    /// <summary>Bascule si F8 vient d'être appuyé.</summary>
+    public void PollHotkey()
+    {
+        if (_f8.PressedNow()) Toggle();
+    }
 }
 
 /// <summary>
 /// Mode automatique : position réelle de la souris, datée avec le temps de la partie lu par tosu
 /// (TosuClock) + AdjustMs (plus = cliquer plus tôt). Rend la main (TryRead faux) à la fin de la partie,
-/// à une relance, à une pause ou sur F8 ; StopReason dit pourquoi. Page préc. / suiv. règlent AdjustMs.
+/// à une relance, à une pause, quand Alpha est coupé ou fermé ; StopReason dit pourquoi.
+/// Page préc. / suiv. règlent AdjustMs.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class TosuCursorSource : ICursorSource
@@ -33,18 +68,22 @@ public sealed class TosuCursorSource : ICursorSource
     private readonly Stopwatch _local;
     private readonly double _rate;
     private readonly double _stepMs;
+    private readonly AlphaSwitch _switch;
+    private readonly CancellationToken _cancel;
     private readonly KeyWatcher _earlier = new(VirtualKeys.PageUp);
     private readonly KeyWatcher _later = new(VirtualKeys.PageDown);
-    private readonly KeyWatcher _toggle = new(VirtualKeys.F8);
     private TosuSnapshot? _seen;
     private double _last = double.NegativeInfinity;
 
-    public TosuCursorSource(TosuClient tosu, Stopwatch local, double rate, double adjustMs, double stepMs)
+    public TosuCursorSource(TosuClient tosu, Stopwatch local, double rate, double adjustMs, double stepMs,
+        AlphaSwitch alphaSwitch, CancellationToken cancel = default)
     {
         _tosu = tosu;
         _local = local;
         _rate = rate;
         _stepMs = stepMs;
+        _switch = alphaSwitch;
+        _cancel = cancel;
         AdjustMs = adjustMs;
     }
 
@@ -64,7 +103,8 @@ public sealed class TosuCursorSource : ICursorSource
 
         if (!Pump()) return false;
         if (!Running()) { StopReason = TosuStop.Paused; return false; }
-        if (_toggle.PressedNow()) { StopReason = TosuStop.Disabled; return false; }
+        _switch.PollHotkey();
+        if (!_switch.On) { StopReason = TosuStop.Disabled; return false; }
         if (_earlier.PressedNow()) { AdjustMs += _stepMs; ManualAdjust?.Invoke(_stepMs); }
         if (_later.PressedNow()) { AdjustMs -= _stepMs; ManualAdjust?.Invoke(-_stepMs); }
 
@@ -86,14 +126,15 @@ public sealed class TosuCursorSource : ICursorSource
         }
     }
 
-    /// <summary>Après F8 : attend un nouvel appui sur F8. Faux si la partie s'est finie entre-temps.</summary>
+    /// <summary>Alpha coupé : attend qu'il soit remis (F8 ou bouton). Faux si la partie s'est finie.</summary>
     public bool WaitEnabled()
     {
         while (true)
         {
             Thread.Sleep(5);
             if (!Pump()) return false;
-            if (_toggle.PressedNow()) return true;
+            _switch.PollHotkey();
+            if (_switch.On) return true;
         }
     }
 
@@ -108,9 +149,10 @@ public sealed class TosuCursorSource : ICursorSource
         return true;
     }
 
-    /// <summary>Intègre le dernier message de tosu. Faux (et StopReason) si la partie est finie ou relancée.</summary>
+    /// <summary>Intègre le dernier message de tosu. Faux (et StopReason) si la partie est finie, relancée ou Alpha fermé.</summary>
     private bool Pump()
     {
+        if (_cancel.IsCancellationRequested) { StopReason = TosuStop.Stopped; return false; }
         var snap = _tosu.Latest;
         if (snap is null) { StopReason = TosuStop.Ended; return false; }
         if (!ReferenceEquals(snap, _seen))

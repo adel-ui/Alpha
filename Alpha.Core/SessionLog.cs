@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
-using Alpha.Core;
+
+namespace Alpha.Core;
 
 /// <summary>
-/// Journal d'une partie : "Alpha logs\alpha-AAAA-MM-JJ_HH-mm-ss.log" à côté de l'exe
+/// Journal d'une partie : "alpha-AAAA-MM-JJ_HH-mm-ss.log" dans le dossier des logs
 /// (ou dans %TEMP% si ce dossier n'est pas accessible en écriture).
 /// </summary>
-sealed class SessionLog : IDisposable
+public sealed class SessionLog : IDisposable
 {
     private readonly StreamWriter _w;
 
@@ -18,10 +19,13 @@ sealed class SessionLog : IDisposable
 
     public string FilePath { get; }
 
-    public static SessionLog Create()
+    /// <summary>Dossier des logs par défaut : "Alpha logs" à côté de l'exe.</summary>
+    public static string DefaultDirectory => Path.Combine(AppContext.BaseDirectory, "Alpha logs");
+
+    public static SessionLog Create(string? directory = null)
     {
         var name = $"alpha-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.log";
-        foreach (var dir in new[] { Path.Combine(AppContext.BaseDirectory, "Alpha logs"), Path.GetTempPath() })
+        foreach (var dir in new[] { directory ?? DefaultDirectory, Path.GetTempPath() })
         {
             try
             {

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Alpha</AssemblyName>
+    <RootNamespace>Alpha.App</RootNamespace>
+    <ApplicationIcon>alpha.ico</ApplicationIcon>
+    <Product>Alpha</Product>
+    <Description>Assistant de frappe pour osu! lazer</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="alpha.ico" LogicalName="alpha.ico" />
+    <EmbeddedResource Include="ui\index.html" LogicalName="index.html" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- L'interface est une page HTML affichée par WebView2 (Edge, déjà présent dans Windows 10/11). -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
+  </ItemGroup>
+
+  <!-- Le paquet référence aussi sa version WPF (inutile ici, et en conflit avec WindowsBase) : on la retire. -->
+  <Target Name="DropWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Alpha.Core\Alpha.Core.csproj" />
+  </ItemGroup>
+
+</Project>
