@@ -116,11 +116,27 @@ public sealed class TosuClock
     /// <summary>Temps de la map immobile plus longtemps que ça : pause (ou chargement).</summary>
     public double StallMs { get; init; } = 60;
 
+    /// <summary>
+    /// Un message en avance de plus que ça sur le décalage retenu est suspect (valeur fausse de tosu, par
+    /// exemple juste après l'import d'une map) : il n'est retenu que si ConfirmMessages messages de suite le confirment.
+    /// </summary>
+    public double SpikeMs { get; init; } = 40;
+    public int ConfirmMessages { get; init; } = 3;
+
+    /// <summary>
+    /// Si tous les messages de cette durée sont en retard de plus de SpikeMs, le décalage retenu est faux
+    /// (pris sur un message aberrant) : on repart du plus frais de ces messages.
+    /// </summary>
+    public double CheckWindowMs { get; init; } = 1000;
+
     private double? _offset;
     private double _lastLive = double.NaN;
     private double _lastChangeAt;
     private double _lastUpdateAt;
     private bool _resync;
+    private int _aheadCount;
+    private double _aheadMin;
+    private readonly Queue<(double At, double Candidate)> _recent = new();
 
     public bool Ready => _offset is not null;
     public bool Stalled { get; private set; }
@@ -142,16 +158,49 @@ public sealed class TosuClock
         double candidate = liveMs / rate - receivedAtMs;
         if (_offset is not double off || _resync || restarted)
         {
-            _offset = candidate;
-            _resync = false;
+            Reset(candidate);
         }
         else
         {
             off -= LeakPerMs * Math.Max(0, receivedAtMs - _lastUpdateAt);
-            _offset = Math.Max(candidate, off);
+            if (candidate > off + SpikeMs)
+            {
+                // Saut en avant : retenu seulement s'il se confirme.
+                _aheadMin = _aheadCount == 0 ? candidate : Math.Min(_aheadMin, candidate);
+                if (++_aheadCount >= ConfirmMessages)
+                {
+                    off = _aheadMin;
+                    _aheadCount = 0;
+                    _recent.Clear();
+                }
+            }
+            else
+            {
+                _aheadCount = 0;
+                off = Math.Max(candidate, off);
+            }
+
+            _recent.Enqueue((receivedAtMs, candidate));
+            while (_recent.Count > 0 && receivedAtMs - _recent.Peek().At > CheckWindowMs) _recent.Dequeue();
+            if (_recent.Count >= 5 && receivedAtMs - _recent.Peek().At >= CheckWindowMs * 0.8
+                && _recent.All(r => r.Candidate < off - SpikeMs))
+            {
+                // Le décalage retenu est en avance sur tous les messages récents : il venait d'une valeur aberrante.
+                off = _recent.Max(r => r.Candidate);
+                _recent.Clear();
+            }
+            _offset = off;
         }
         _lastUpdateAt = receivedAtMs;
         return restarted;
+    }
+
+    private void Reset(double candidate)
+    {
+        _offset = candidate;
+        _resync = false;
+        _aheadCount = 0;
+        _recent.Clear();
     }
 
     /// <summary>Le prochain message qui bouge redéfinit le décalage (après un silence de tosu).</summary>

@@ -242,6 +242,7 @@ sealed partial class MainForm : Form
         catch (JsonException) { return; }
         if (message.ValueKind != JsonValueKind.Object || !message.TryGetProperty("type", out var type)) return;
 
+        if (HandleWindowMessage(type.GetString())) return;
         switch (type.GetString())
         {
             case "ready":
@@ -340,7 +341,8 @@ sealed partial class MainForm : Form
     {
         _last = summary;
         Log($"{summary.Outcome} {summary.Presses} appuis, {summary.Misses} ratés.");
-        if (summary.Presses + summary.Misses == 0) return;
+        // Sans aucun appui (map relancée tout de suite, partie jouée à la main) : rien à garder.
+        if (summary.Presses == 0) return;
         if (_history.Add(HistoryEntry.From(summary, DateTime.Now)) is string error)
             Log($"Historique non enregistré : {error}");
     }
@@ -408,6 +410,7 @@ sealed partial class MainForm : Form
         return new
         {
             user = Environment.UserName,
+            maximized = WindowState == FormWindowState.Maximized,
             version = Application.ProductVersion.Split('+')[0],
             phaseText,
             phaseState,
@@ -429,7 +432,7 @@ sealed partial class MainForm : Form
             history = new
             {
                 version = _history.Version,
-                items = _history.Items.TakeLast(HistoryItems).Select(h => new
+                items = _history.Items.Where(h => h.Presses > 0).TakeLast(HistoryItems).Select(h => new
                 {
                     map = h.Map,
                     mods = h.Mods,
@@ -489,9 +492,9 @@ sealed partial class MainForm : Form
             };
 
         // Au démarrage : la dernière partie de l'historique (sans la courbe, qui n'y est pas gardée).
-        if (_history.Items.Count > 0)
+        // (les parties sans aucun appui, gardées par les anciennes versions, sont ignorées)
+        if (_history.Items.LastOrDefault(e => e.Presses > 0) is { } h)
         {
-            var h = _history.Items[^1];
             return new
             {
                 live = false,
@@ -542,12 +545,11 @@ sealed partial class MainForm : Form
     {
         SetWindowAttribute(DwmUseImmersiveDarkMode, 1);
         SetWindowAttribute(DwmCaptionColor, ColorRef(Bg));
-        SetWindowAttribute(DwmBorderColor, DwmColorNone);
+        SetWindowAttribute(DwmBorderColor, ColorRef(Color.FromArgb(44, 37, 43))); // liseré discret, comme les cartes
         SetWindowAttribute(DwmTextColor, ColorRef(Color.FromArgb(252, 248, 251)));
     }
 
     private const int DwmUseImmersiveDarkMode = 20, DwmBorderColor = 34, DwmCaptionColor = 35, DwmTextColor = 36;
-    private const int DwmColorNone = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE : pas de bordure
 
     private static int ColorRef(Color c) => c.R | (c.G << 8) | (c.B << 16);
 

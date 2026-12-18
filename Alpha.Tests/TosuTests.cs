@@ -117,6 +117,36 @@ public class TosuTests
     }
 
     [Fact]
+    public void Clock_ignores_a_single_message_far_ahead()
+    {
+        var clock = new TosuClock { LeakPerMs = 0 };
+        clock.Update(1000, 1, 0);
+        clock.Update(1400, 1, 10);   // tosu se trompe une fois : 390 ms d'avance
+        clock.Update(1020, 1, 20);
+        Assert.Equal(1000 + 30, clock.Now(30), 6);
+    }
+
+    [Fact]
+    public void Clock_accepts_a_forward_jump_confirmed_by_several_messages()
+    {
+        var clock = new TosuClock { LeakPerMs = 0 };
+        clock.Update(1000, 1, 0);
+        clock.Update(1310, 1, 10);   // le jeu a vraiment sauté de 300 ms
+        clock.Update(1320, 1, 20);
+        clock.Update(1330, 1, 30);
+        Assert.Equal(1300 + 40, clock.Now(40), 6);
+    }
+
+    [Fact]
+    public void Clock_recovers_when_it_started_from_a_bad_message()
+    {
+        var clock = new TosuClock { LeakPerMs = 0 };
+        clock.Update(1300, 1, 0);    // premier message aberrant : 300 ms d'avance
+        for (int t = 10; t <= 1200; t += 10) clock.Update(1000 + t, 1, t);
+        Assert.Equal(1000 + 1300, clock.Now(1300), 6);
+    }
+
+    [Fact]
     public void Clock_resyncs_after_a_forced_resync()
     {
         var clock = new TosuClock { LeakPerMs = 0 };
