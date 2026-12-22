@@ -15,6 +15,9 @@ public sealed class AlphaEngine
     /// </summary>
     public const double ExitLookaheadMs = 4;
 
+    /// <summary>osu! lazer valide la fin d'un slider si le curseur le suit dans ses 36 dernières ms (24 en DT) : marge en deçà.</summary>
+    public const double SliderEndMarginMs = 12;
+
     /// <summary>Marge gardée à l'intérieur de la fenêtre du 300 (imprécision de l'horloge).</summary>
     public const double GreatMarginMs = 4;
 
@@ -68,6 +71,15 @@ public sealed class AlphaEngine
 
     /// <summary>Vrai tant que le moteur tient le bouton enfoncé.</summary>
     public bool IsHolding => _releaseAt is not null;
+
+    /// <summary>
+    /// Vrai si un slider frappé est encore en cours : le joueur doit le suivre. osu! valide sa fin
+    /// dans ses dernières ms ; SliderEndMarginMs avant la fin, on peut déjà viser la suite.
+    /// </summary>
+    public bool FollowingSlider(double now) =>
+        _presses.Count > 0 && _releaseAt is not null
+        && _notes[_presses[^1].NoteIndex] is { HasDuration: true, IsSpinner: false } n
+        && now < n.EndTimeMs - SliderEndMarginMs;
 
     /// <summary>Marque une note comme déjà jouée (par le joueur, ex. le premier cercle de calage).</summary>
     public void MarkResolved(int index) => _resolved[index] = true;

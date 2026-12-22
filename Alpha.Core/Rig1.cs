@@ -10,7 +10,8 @@ public interface IMouseMover
 /// RIG 1 : aide au curseur. Quand le prochain cercle est proche dans le temps et que le curseur est
 /// encore en dehors, il glisse doucement vers le centre, à la force réglée (0 à 100 %).
 /// Le mouvement est une fraction de la distance restante à chaque instant (décroissance exponentielle),
-/// donc il ralentit en arrivant. Il se superpose à la main du joueur, qui garde la main.
+/// donc il ralentit en arrivant. Pendant un slider, l'aide attend sa fin (sinon elle en arracherait le curseur).
+/// Il se superpose à la main du joueur, qui garde la main.
 /// </summary>
 public static class Rig1Planner
 {
@@ -194,7 +195,7 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
                 if (dir != _spinDir) { _spinDir = dir; _spinPhase = null; } // le joueur change de sens : on repart de lui
                 (dx, dy) = SpinPlanner.Plan(sample, spinner, dt, settings.SpinStrength / 100, _spinDir, ref _spinPhase);
             }
-            else if (settings.Rig1Strength > 0 && engine.NextTarget is HitCircle note)
+            else if (settings.Rig1Strength > 0 && !engine.FollowingSlider(sample.TimeMs) && engine.NextTarget is HitCircle note)
             {
                 if (ShouldHold(sample, note, settings.MaxEarlyMs))
                 {

@@ -90,6 +90,35 @@ public class Rig1Tests
     }
 
     [Fact]
+    public void RIG_1_ne_tire_pas_vers_la_note_suivante_pendant_un_slider()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            // Slider de 1000 à 1300 ms suivi sur place ; la note suivante (1450 ms) est loin, à moins de 300 ms de la fin.
+            var notes = new[] { new HitCircle(1000, 500, 300, 40, EndTimeMs: 1300), new HitCircle(1450, 900, 300, 40) };
+            var store = new SettingsStore(new AlphaSettings(Rig1Strength: 100), path);
+            var engine = new AlphaEngine(notes, store.Current);
+            var mover = new RecordingMover();
+            var source = new Rig1CursorSource(
+                new ReplayCursorSource(Enumerable.Range(950, 450).Select(t => new CursorSample(t, 500, 300))), engine, store, mover);
+
+            int during = -1;
+            while (source.TryRead(out var s))
+            {
+                engine.Step(s);
+                if (s.TimeMs == 1300 - AlphaEngine.SliderEndMarginMs - 1) during = mover.Moves.Count;
+            }
+            Assert.Equal(0, during);
+            Assert.True(mover.Moves.Sum(m => m.Dx) > 0, "l'aide reprend après le slider");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Force_hors_bornes_refusee_et_zero_par_defaut()
     {
         Assert.Equal(0, SettingsLoader.Parse("{}").Rig1Strength);
