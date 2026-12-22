@@ -3,11 +3,17 @@ namespace Alpha.Core;
 /// <summary>
 /// Un objet à frapper, en pixels écran. EndTimeMs > TimeMs pour un slider ou un spinner :
 /// le bouton est alors tenu jusqu'à EndTimeMs. Un spinner se frappe quelle que soit la position du curseur.
+/// Track : tracé d'un slider, en pixels écran.
 /// </summary>
 public readonly record struct HitCircle(
-    double TimeMs, double X, double Y, double Radius, double EndTimeMs = 0, bool IsSpinner = false)
+    double TimeMs, double X, double Y, double Radius, double EndTimeMs = 0, bool IsSpinner = false,
+    SliderTrack? Track = null)
 {
     public bool HasDuration => EndTimeMs > TimeMs;
+
+    /// <summary>Position de la balle du slider à l'instant t (le centre de l'objet si le tracé est inconnu).</summary>
+    public (double X, double Y) BallAt(double t) =>
+        Track is null || !HasDuration ? (X, Y) : Track.BallAt((t - TimeMs) / (EndTimeMs - TimeMs));
 }
 
 /// <summary>Une position du curseur à un instant donné.</summary>
@@ -52,7 +58,7 @@ public readonly record struct MissRecord(int NoteIndex, double TimeMs, double Cl
 /// OutputKey2 : la deuxième touche, frappée un coup sur deux quand Alternate est vrai.
 /// Alternate : alterner deux touches (ou clic gauche / droit à la souris) au lieu d'en frapper une seule.
 /// LaunchOsu : l'application lance osu! s'il n'est pas ouvert. OsuPath : son chemin (vide = installation standard).
-/// Rig1Strength : force de l'aide au curseur, en % (0 = coupée). Lue à chaque instant : modifiable en pleine partie.
+/// Rig1Strength : force de l'aide au curseur (vers les cercles, et suivi des sliders), en % (0 = coupée). Lue à chaque instant : modifiable en pleine partie.
 /// SpinStrength : force de l'aide aux spinners, en % (0 = coupée) : cercles plus ronds et plus rapides. Modifiable en pleine partie.
 /// </summary>
 public sealed record AlphaSettings(

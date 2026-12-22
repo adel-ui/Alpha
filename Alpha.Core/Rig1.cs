@@ -10,7 +10,7 @@ public interface IMouseMover
 /// RIG 1 : aide au curseur. Quand le prochain cercle est proche dans le temps et que le curseur est
 /// encore en dehors, il glisse doucement vers le centre, à la force réglée (0 à 100 %).
 /// Le mouvement est une fraction de la distance restante à chaque instant (décroissance exponentielle),
-/// donc il ralentit en arrivant. Pendant un slider, l'aide attend sa fin (sinon elle en arracherait le curseur).
+/// donc il ralentit en arrivant. Pendant un slider, l'aide attend sa fin et laisse la place à SliderPlanner.
 /// Il se superpose à la main du joueur, qui garde la main.
 /// </summary>
 public static class Rig1Planner
@@ -59,10 +59,14 @@ public static class HoldPlanner
     public const double InnerFactor = 0.7;
 
     /// <summary>handX / handY : déplacement attendu de la main d'ici le prochain échantillon (px).</summary>
-    public static (double X, double Y) Plan(CursorSample cur, HitCircle note, double handX, double handY)
+    public static (double X, double Y) Plan(CursorSample cur, HitCircle note, double handX, double handY) =>
+        KeepWithin(cur, note.X, note.Y, note.Radius * InnerFactor, handX, handY);
+
+    /// <summary>Déplacement qui ramène le curseur à la distance max du point (x, y) ; (0, 0) s'il y est déjà.</summary>
+    public static (double X, double Y) KeepWithin(CursorSample cur, double x, double y, double max, double handX, double handY)
     {
-        double px = cur.X + handX - note.X, py = cur.Y + handY - note.Y;
-        double d = Math.Sqrt(px * px + py * py), max = note.Radius * InnerFactor;
+        double px = cur.X + handX - x, py = cur.Y + handY - y;
+        double d = Math.Sqrt(px * px + py * py);
         if (d <= max) return (0, 0);
         double back = 1 - max / d;
         double mx = -px * back, my = -py * back;
@@ -70,6 +74,22 @@ public static class HoldPlanner
         if (m > Rig1Planner.MaxStepPx) { mx *= Rig1Planner.MaxStepPx / m; my *= Rig1Planner.MaxStepPx / m; }
         return (mx, my);
     }
+}
+
+/// <summary>
+/// RIG 1 pendant un slider : garde le curseur assez près de la balle pour qu'osu! le compte comme suivi.
+/// Près de la balle, la main est libre ; au-delà de la limite, seul le dépassement est annulé.
+/// </summary>
+public static class SliderPlanner
+{
+    /// <summary>Distance permise à la balle, en rayons de cercle. osu! décroche à 2,4 : toujours en deçà, même à faible force.</summary>
+    public static double LimitFactor(double strength) => 2 - Math.Clamp(strength, 0, 1);
+
+    /// <summary>strength : 0 à 1. ball : la balle au prochain échantillon. handX / handY : geste attendu d'ici là (px).</summary>
+    public static (double X, double Y) Plan(CursorSample cur, (double X, double Y) ball, double radius,
+        double handX, double handY, double strength) =>
+        strength <= 0 ? (0, 0)
+            : HoldPlanner.KeepWithin(cur, ball.X, ball.Y, radius * LimitFactor(strength), handX, handY);
 }
 
 /// <summary>
@@ -149,7 +169,8 @@ public static class SpinPlanner
 
 /// <summary>
 /// Décore la source de curseur de la partie : à chaque lecture, applique l'aide qui convient.
-/// Pendant un spinner : aide aux spinners (SpinStrength). Sinon : RIG 1, vers le prochain cercle (Rig1Strength).
+/// Pendant un spinner : aide aux spinners (SpinStrength). Sinon : RIG 1 (Rig1Strength), qui suit le slider en cours
+/// ou va vers le prochain cercle.
 /// Les forces sont relues dans les réglages à chaque échantillon : elles se changent en pleine partie.
 /// active : false si osu! n'est pas au premier plan (on ne bouge pas la souris ailleurs).
 /// </summary>
@@ -162,6 +183,12 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
 
     /// <summary>Nombre d'objets sur lesquels le curseur a été retenu (pour le log).</summary>
     public int HeldNotes { get; private set; }
+
+    private double _aidedSlider = double.NaN; // dernier slider rattrapé (son TimeMs)
+
+    /// <summary>Nombre de sliders sur lesquels le curseur a été ramené vers la balle (pour le log).</summary>
+    public int AidedSliders { get; private set; }
+
     private double _carryX, _carryY; // fractions de pixel gardées d'un échantillon à l'autre
     private int _scan;               // premier objet pas encore dépassé (recherche du spinner en cours)
     private int _spinDir = 1;
@@ -195,7 +222,14 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
                 if (dir != _spinDir) { _spinDir = dir; _spinPhase = null; } // le joueur change de sens : on repart de lui
                 (dx, dy) = SpinPlanner.Plan(sample, spinner, dt, settings.SpinStrength / 100, _spinDir, ref _spinPhase);
             }
-            else if (settings.Rig1Strength > 0 && !engine.FollowingSlider(sample.TimeMs) && engine.NextTarget is HitCircle note)
+            else if (settings.Rig1Strength > 0 && engine.FollowedSlider(sample.TimeMs) is HitCircle slider)
+            {
+                if (slider.Track is not null) // tracé illisible : la main reste seule
+                    (dx, dy) = SliderPlanner.Plan(sample, slider.BallAt(sample.TimeMs + Math.Min(dt, Rig1Planner.MaxDtMs)),
+                        slider.Radius, sample.X - last.X - _movedX, sample.Y - last.Y - _movedY, settings.Rig1Strength / 100);
+                if ((dx != 0 || dy != 0) && _aidedSlider != slider.TimeMs) { _aidedSlider = slider.TimeMs; AidedSliders++; }
+            }
+            else if (settings.Rig1Strength > 0 && engine.NextTarget is HitCircle note)
             {
                 if (ShouldHold(sample, note, settings.MaxEarlyMs))
                 {

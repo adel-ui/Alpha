@@ -157,6 +157,19 @@ public sealed class AutoPlayer
         }
         if (notes.Count == 0) return;
 
+        if (snap.IsLoading(notes[0].TimeMs, settings.MaxLateMs))
+        {
+            // Rien à jouer : ni touche ni souris. La vraie partie est reprise par Run dès que le temps repart au début.
+            log.Line($"Chargement : temps du menu ({snap.LiveMs:F0} ms), Alpha attend le début de la partie.");
+            while (!cancel.IsCancellationRequested && _tosu.Latest is { } s && s.Checksum == snap.Checksum
+                   && s.IsLoading(notes[0].TimeMs, settings.MaxLateMs))
+            {
+                Switch.PollHotkey();
+                Thread.Sleep(5);
+            }
+            return;
+        }
+
         var engine = new AlphaEngine(notes, settings, greatWindow);
         var source = new TosuCursorSource(_tosu, _local, mods.Rate, settings.ClockOffsetMs, settings.OffsetStepMs, Switch, cancel);
         var tuner = new LatencyTuner();
@@ -254,7 +267,8 @@ public sealed class AutoPlayer
         log.Line(outcome);
         log.Line($"Appuis : {engine.Presses.Count}, ratés : {engine.MissCount}, pauses/attentes : {pauses}, " +
                  $"clics bloqués : {guard?.Blocked ?? 0}");
-        log.Line($"Frappes hors fenêtre du 300 : {early} trop tôt, {late} trop tard ; curseur retenu sur {assisted.HeldNotes} objet(s)");
+        log.Line($"Frappes hors fenêtre du 300 : {early} trop tôt, {late} trop tard ; curseur retenu sur {assisted.HeldNotes} objet(s), " +
+                 $"ramené vers la balle sur {assisted.AidedSliders} slider(s)");
         log.Line($"Écarts osu! reçus : {lastErrors.Count} ; " +
                  (residuals.Count > 0 ? $"erreur d'horloge moyenne {residuals.Average():+0.0;-0.0;0} ms ; " : "") +
                  $"correction finale {source.AdjustMs:+0.0;-0.0;0} ms (départ {settings.ClockOffsetMs:+0.0;-0.0;0})");

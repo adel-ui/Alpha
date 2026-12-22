@@ -118,6 +118,57 @@ public class Rig1Tests
         }
     }
 
+    /// <summary>Main immobile sur la tête d'un slider de 300 px (1000 à 1300 ms, 1 px/ms) ; distance max à la balle, en rayons.</summary>
+    private static (double Worst, int Aided) StillHandOnSlider(double strength)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var track = SliderTrack.Parse(500, 300, "L|800:300", 300, 1);
+            var slider = new HitCircle(1000, 500, 300, 40, EndTimeMs: 1300, Track: track);
+            var store = new SettingsStore(new AlphaSettings(Rig1Strength: strength), path);
+            var engine = new AlphaEngine(new[] { slider }, store.Current);
+            var hand = new HandSource(_ => (500, 300), 950, 1288);
+            var source = new Rig1CursorSource(hand, engine, store, hand);
+            double worst = 0;
+            while (source.TryRead(out var s))
+            {
+                engine.Step(s);
+                if (s.TimeMs < 1000 || s.TimeMs > 1300 - AlphaEngine.SliderEndMarginMs) continue;
+                var (bx, by) = slider.BallAt(s.TimeMs);
+                worst = Math.Max(worst, Math.Sqrt((s.X - bx) * (s.X - bx) + (s.Y - by) * (s.Y - by)) / 40);
+            }
+            return (worst, source.AidedSliders);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(30)]
+    [InlineData(100)]
+    public void RIG_1_garde_le_curseur_dans_la_zone_de_suivi_du_slider(double strength)
+    {
+        var (worst, aided) = StillHandOnSlider(strength);
+        Assert.True(worst < 2.4, $"décroché à {worst:0.00} rayons");
+        Assert.Equal(1, aided);
+    }
+
+    [Fact]
+    public void Sans_RIG_1_le_slider_n_est_pas_aide()
+    {
+        var (worst, aided) = StillHandOnSlider(0);
+        Assert.True(worst > 2.4);
+        Assert.Equal(0, aided);
+    }
+
+    [Fact]
+    public void Pres_de_la_balle_la_main_est_libre() =>
+        Assert.Equal((0, 0), SliderPlanner.Plan(new CursorSample(0, 540, 300), (500, 300), 40, 0, 0, 0.3));
+
     [Fact]
     public void Force_hors_bornes_refusee_et_zero_par_defaut()
     {

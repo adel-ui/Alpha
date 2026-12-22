@@ -30,6 +30,14 @@ public sealed record TosuSnapshot(
 
     public bool IsPlaying => State == PlayState && !double.IsNaN(LiveMs);
 
+    /// <summary>
+    /// Vrai pendant le chargement d'une map : tosu annonce déjà « en partie », mais le temps est encore celui de
+    /// l'extrait joué dans le menu (au milieu de la map), avant de repartir au début. Une partie rejointe en route
+    /// (Alpha ouvert après coup) a, elle, déjà des frappes. firstObjectMs : premier objet, en ms réelles.
+    /// </summary>
+    public bool IsLoading(double firstObjectMs, double lateMs) =>
+        IsPlaying && HitErrors.Count == 0 && LiveMs / Rate > firstObjectMs + lateMs;
+
     public GameMods ToGameMods() => new(
         HardRock: Mods.Contains("HR", StringComparer.OrdinalIgnoreCase),
         Easy: Mods.Contains("EZ", StringComparer.OrdinalIgnoreCase),

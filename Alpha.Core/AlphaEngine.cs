@@ -73,13 +73,13 @@ public sealed class AlphaEngine
     public bool IsHolding => _releaseAt is not null;
 
     /// <summary>
-    /// Vrai si un slider frappé est encore en cours : le joueur doit le suivre. osu! valide sa fin
+    /// Le slider frappé et encore en cours, que le joueur doit suivre, ou null. osu! valide sa fin
     /// dans ses dernières ms ; SliderEndMarginMs avant la fin, on peut déjà viser la suite.
     /// </summary>
-    public bool FollowingSlider(double now) =>
+    public HitCircle? FollowedSlider(double now) =>
         _presses.Count > 0 && _releaseAt is not null
         && _notes[_presses[^1].NoteIndex] is { HasDuration: true, IsSpinner: false } n
-        && now < n.EndTimeMs - SliderEndMarginMs;
+        && now < n.EndTimeMs - SliderEndMarginMs ? n : null;
 
     /// <summary>Marque une note comme déjà jouée (par le joueur, ex. le premier cercle de calage).</summary>
     public void MarkResolved(int index) => _resolved[index] = true;

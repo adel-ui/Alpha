@@ -10,7 +10,8 @@ public enum HitObjectKind
 }
 
 /// <summary>Objet en coordonnées osu! (playfield 512×384). EndTimeMs = TimeMs pour un cercle.</summary>
-public readonly record struct OsuHitObject(double TimeMs, double X, double Y, HitObjectKind Kind, double EndTimeMs)
+public readonly record struct OsuHitObject(double TimeMs, double X, double Y, HitObjectKind Kind, double EndTimeMs,
+    SliderTrack? Track = null)
 {
     public bool IsSliderHead => Kind == HitObjectKind.Slider;
 }
@@ -121,7 +122,8 @@ public static class BeatmapParser
             int slides = p.Length > 6 ? int.Parse(p[6], CultureInfo.InvariantCulture) : 1;
             double length = p.Length > 7 ? ParseDouble(p[7]) : 0;
             sliders.Add(new RawSlider(objects.Count, time, Math.Max(slides, 1), length));
-            objects.Add(new OsuHitObject(time, x, y, HitObjectKind.Slider, time));
+            var track = p.Length > 5 ? SliderTrack.Parse(x, y, p[5], length, Math.Max(slides, 1)) : null;
+            objects.Add(new OsuHitObject(time, x, y, HitObjectKind.Slider, time, track));
         }
         else if ((type & 8) != 0)
         {
@@ -197,7 +199,7 @@ public sealed record PlayfieldMapper(
             .Select(o =>
             {
                 var (x, y) = ToScreen(o.X, o.Y);
-                return new HitCircle(o.TimeMs, x, y, r, o.EndTimeMs, o.Kind == HitObjectKind.Spinner);
+                return new HitCircle(o.TimeMs, x, y, r, o.EndTimeMs, o.Kind == HitObjectKind.Spinner, o.Track?.Map(ToScreen));
             })
             .ToList();
     }

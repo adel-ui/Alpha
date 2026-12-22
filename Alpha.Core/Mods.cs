@@ -58,6 +58,7 @@ public sealed record GameMods(bool HardRock = false, bool Easy = false, double R
                 Y = HardRock ? PlayfieldMapper.OsuHeight - o.Y : o.Y,
                 TimeMs = o.TimeMs / Rate,
                 EndTimeMs = o.EndTimeMs / Rate,
+                Track = HardRock ? o.Track?.Map((x, y) => (x, PlayfieldMapper.OsuHeight - y)) : o.Track,
             })
             .ToList();
         return map with { CircleSize = cs, OverallDifficulty = od, HitObjects = objects };

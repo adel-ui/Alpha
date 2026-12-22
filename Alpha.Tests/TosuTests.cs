@@ -5,6 +5,19 @@ namespace Alpha.Tests;
 
 public class TosuTests
 {
+    [Theory]
+    [InlineData(2, 58153, 0, 1.0, true)]    // chargement : temps de l'extrait du menu, aucune frappe
+    [InlineData(2, 29, 0, 1.0, false)]      // vrai début de partie
+    [InlineData(2, 5430, 0, 1.0, false)]    // premier objet encore jouable
+    [InlineData(2, 22340, 54, 1.0, false)]  // Alpha ouvert en cours de partie
+    [InlineData(5, 58153, 0, 1.0, false)]   // menu
+    [InlineData(2, 8000, 0, 1.5, false)]    // DT : 8000 ms de musique = 5333 ms réelles, avant le premier objet
+    public void Chargement_reconnu(int state, double live, int hits, double rate, bool expected)
+    {
+        var snap = new TosuSnapshot(state, false, live, "", "", [], rate, new double[hits], 0);
+        Assert.Equal(expected, snap.IsLoading(5392, 50));
+    }
+
     private const string PlayingJson = """
         {
           "state": { "number": 2, "name": "play" },
