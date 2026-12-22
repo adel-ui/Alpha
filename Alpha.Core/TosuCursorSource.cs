@@ -118,14 +118,31 @@ public sealed class TosuCursorSource : ICursorSource
         return true;
     }
 
+    /// <summary>Marge sur le temps figé, pour l'imprécision de l'horloge (ms).</summary>
+    private const double FrozenMarginMs = 8;
+
+    /// <summary>
+    /// Pendant une pause : temps de la map où osu! s'est arrêté. L'horloge d'Alpha l'a dépassé (tosu ne parle que
+    /// toutes les 100 ms) : ce qui a été joué après cet instant ne l'a pas été dans osu!.
+    /// </summary>
+    public double FrozenAtMs { get; private set; } = double.PositiveInfinity;
+
     /// <summary>Après une pause : attend que le temps de la map reparte. Faux si la partie s'est finie.</summary>
     public bool WaitResume()
     {
+        double askedAt = double.NegativeInfinity;
         while (true)
         {
+            double now = _local.Elapsed.TotalMilliseconds;
+            if (now - askedAt >= 10) { askedAt = now; _tosu.Refresh(); } // départ et reprise saisis à ~15 ms près
+            if (_seen is not null) FrozenAtMs = _seen.LiveMs / _rate + AdjustMs + FrozenMarginMs;
             Thread.Sleep(2);
             if (!Pump()) return false;
-            if (Running()) return true;
+            if (Running())
+            {
+                _last = double.NegativeInfinity; // le temps repart d'où osu! s'est arrêté, un peu en arrière du nôtre
+                return true;
+            }
         }
     }
 
@@ -143,7 +160,7 @@ public sealed class TosuCursorSource : ICursorSource
 
     private bool Running()
     {
-        if (_seen is null || !_clock.Ready || _clock.Stalled || _seen.Paused) return false;
+        if (_seen is null || !_clock.Ready || !_clock.Moved || _clock.Stalled || _seen.Paused) return false;
         if (_local.Elapsed.TotalMilliseconds - _seen.ReceivedAtMs > MaxSilenceMs)
         {
             _clock.ForceResync(); // tosu muet : on ne sait plus où en est la musique

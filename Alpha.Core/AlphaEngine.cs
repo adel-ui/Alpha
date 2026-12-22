@@ -97,6 +97,36 @@ public sealed class AlphaEngine
     /// <summary>Oublie l'appui en cours : à appeler quand la sortie a été relâchée de force.</summary>
     public void ForceRelease() => _releaseAt = null;
 
+    /// <summary>
+    /// Revient à l'instant t : les objets frappés ou comptés ratés après t sont à rejouer. À appeler à la reprise
+    /// d'une pause, bouton relâché. Retourne le nombre d'objets remis en jeu.
+    /// </summary>
+    public int Rewind(double t)
+    {
+        int undone = 0;
+        while (_presses.Count > 0 && _presses[^1].PressTimeMs > t)
+        {
+            Reopen(_presses[^1].NoteIndex);
+            _presses.RemoveAt(_presses.Count - 1);
+            undone++;
+        }
+        while (_misses.Count > 0 && LateLimit(_notes[_misses[^1].NoteIndex]) > t)
+        {
+            Reopen(_misses[^1].NoteIndex);
+            _misses.RemoveAt(_misses.Count - 1);
+            undone++;
+        }
+        _prev = null;
+        return undone;
+    }
+
+    private void Reopen(int index)
+    {
+        _resolved[index] = false;
+        _closest[index] = double.PositiveInfinity;
+        _first = Math.Min(_first, index);
+    }
+
     /// <summary>Donne le prochain échantillon (temps croissant) et reçoit l'action à effectuer.</summary>
     public ActionKind Step(CursorSample cur)
     {

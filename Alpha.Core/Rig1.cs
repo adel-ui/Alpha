@@ -215,7 +215,7 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
         double dx = 0, dy = 0;
         int sentX = 0, sentY = 0;
         engine.CursorHeld = engine.HandLeaving = false;
-        if (_last is CursorSample last && (active is null || active()))
+        if (_last is CursorSample last && sample.TimeMs >= last.TimeMs && (active is null || active()))
         {
             double dt = sample.TimeMs - last.TimeMs;
             double handX = sample.X - last.X - _movedX, handY = sample.Y - last.Y - _movedY;

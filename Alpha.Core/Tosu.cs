@@ -142,17 +142,33 @@ public sealed class TosuClock
     private double _lastChangeAt;
     private double _lastUpdateAt;
     private bool _resync;
+    private bool _frozen; // le temps n'a pas bougé entre deux messages, avant le vrai départ
     private int _aheadCount;
     private double _aheadMin;
     private readonly Queue<(double At, double Candidate)> _recent = new();
 
     public bool Ready => _offset is not null;
+
+    /// <summary>
+    /// Vrai dès que le temps de la map a bougé une fois. Avant, osu! est figé sur le départ (1 à 2 s) :
+    /// faire tourner l'horloge ferait jouer dans le vide les notes du tout début de la map.
+    /// </summary>
+    public bool Moved { get; private set; }
     public bool Stalled { get; private set; }
 
     /// <summary>Intègre un message. Retourne vrai si la map a été relancée (temps reparti en arrière).</summary>
     public bool Update(double liveMs, double rate, double receivedAtMs)
     {
         bool restarted = !double.IsNaN(_lastLive) && liveMs < _lastLive - RestartJumpMs;
+        if (!Moved && !double.IsNaN(_lastLive))
+        {
+            if (liveMs == _lastLive) _frozen = true;
+            else
+            {
+                Moved = true;
+                if (_frozen || _lastLive < 0) _resync = true; // le décalage pris sur le temps figé ne vaut rien
+            }
+        }
         if (double.IsNaN(_lastLive) || liveMs != _lastLive) _lastChangeAt = receivedAtMs;
         _lastLive = liveMs;
 
@@ -279,6 +295,31 @@ public sealed class TosuClient : IDisposable
             Thread.Sleep(20);
         }
         return MessageCount > 0;
+    }
+
+    private double _retryAt; // après un échec de Refresh, on n'insiste pas tout de suite
+
+    /// <summary>
+    /// Demande l'état tout de suite (/json/v2). tosu n'envoie ses messages que toutes les 100 ms, mais lit le temps
+    /// du jeu bien plus souvent : utile pour saisir l'instant exact d'un départ ou d'une reprise.
+    /// Bloque ~1 ms ; faux si tosu ne répond pas (le websocket continue alors seul).
+    /// </summary>
+    public bool Refresh()
+    {
+        if (_clock.Elapsed.TotalMilliseconds < _retryAt) return false;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+            timeout.CancelAfter(250);
+            var json = _httpClient.GetStringAsync(new Uri(_http, "json/v2"), timeout.Token).GetAwaiter().GetResult();
+            _latest = TosuSnapshot.Parse(json, _clock.Elapsed.TotalMilliseconds);
+            return true;
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or JsonException)
+        {
+            _retryAt = _clock.Elapsed.TotalMilliseconds + 1000;
+            return false;
+        }
     }
 
     /// <summary>Contenu du .osu en cours selon tosu (null si tosu ne le sert pas).</summary>

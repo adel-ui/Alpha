@@ -5,6 +5,18 @@ namespace Alpha.Tests;
 
 public class TosuTests
 {
+    [Fact]
+    public void Horloge_arretee_tant_que_le_temps_n_a_pas_bouge()
+    {
+        var clock = new TosuClock();
+        for (int i = 0; i < 20; i++) clock.Update(-10, 1, 1000 + 100 * i);
+        Assert.False(clock.Moved);
+
+        clock.Update(21, 1, 3000);
+        Assert.True(clock.Moved);
+        Assert.Equal(31, clock.Now(3010), 3);
+    }
+
     [Theory]
     [InlineData(2, 58153, 0, 1.0, true)]    // chargement : temps de l'extrait du menu, aucune frappe
     [InlineData(2, 29, 0, 1.0, false)]      // vrai début de partie

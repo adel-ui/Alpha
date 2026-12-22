@@ -181,16 +181,22 @@ public sealed class AutoPlayer
         _current = new LiveGame(snap.MapName, modsText, notes.Count, 0, 0, source.AdjustMs, []);
         SetPhase(AlphaPhase.Playing);
 
+        double trackedAt = double.NegativeInfinity;
         source.Snapshot += s =>
         {
-            // Suivi (diagnostic) : temps lu par tosu, horloge d'Alpha et curseur, à chaque message.
-            var c = WindowsDesktop.ReadCursor(0);
-            log.Line($"Suivi : tosu {s.LiveMs / mods.Rate:F0} ms, horloge {source.ClockNow:F0} ms, " +
-                     $"curseur ({c.X:F0}, {c.Y:F0}), frappes osu! {s.HitErrors.Count}");
+            // Suivi (diagnostic) et affichage : temps lu par tosu, horloge d'Alpha et curseur, ~10 fois par seconde.
+            bool track = s.ReceivedAtMs - trackedAt >= 95;
+            if (track)
+            {
+                trackedAt = s.ReceivedAtMs;
+                var c = WindowsDesktop.ReadCursor(0);
+                log.Line($"Suivi : tosu {s.LiveMs / mods.Rate:F0} ms, horloge {source.ClockNow:F0} ms, " +
+                         $"curseur ({c.X:F0}, {c.Y:F0}), frappes osu! {s.HitErrors.Count}");
+            }
             lastErrors = s.HitErrors;
             if (s.HitErrors.Count < processed) processed = 0;
             if (!tuning) processed = s.HitErrors.Count;
-            else
+            else if (processed < s.HitErrors.Count)
             {
                 // La k-ième frappe jugée par osu! correspond à la k-ième frappe d'Alpha hors spinner.
                 var presses = engine.Presses.Where(p => !engine.Notes[p.NoteIndex].IsSpinner).ToList();
@@ -207,7 +213,7 @@ public sealed class AutoPlayer
                     source.AdjustMs += tuner.Add(residual);
                 }
             }
-            _current = new LiveGame(snap.MapName, modsText, notes.Count, engine.Presses.Count, engine.MissCount,
+            if (track) _current = new LiveGame(snap.MapName, modsText, notes.Count, engine.Presses.Count, engine.MissCount,
                 source.AdjustMs, s.HitErrors.Select(e => e / mods.Rate).ToArray());
         };
         source.ManualAdjust += step =>
@@ -236,6 +242,8 @@ public sealed class AutoPlayer
                     pauses++;
                     SetPhase(AlphaPhase.Paused);
                     if (!source.WaitResume()) break;
+                    int undone = engine.Rewind(source.FrozenAtMs);
+                    if (undone > 0) log.Line($"Reprise à {source.FrozenAtMs:F0} ms : {undone} objet(s) à rejouer (joués par Alpha pendant l'arrêt).");
                     SetPhase(AlphaPhase.Playing);
                     continue;
                 }

@@ -80,6 +80,25 @@ public class AlphaEngineTests
     }
 
     [Fact]
+    public void Rewind_replays_what_was_played_while_the_game_was_frozen()
+    {
+        // osu! figé à t=150 ; Alpha a continué jusqu'à 320 : note 200 frappée, note 230 (hors d'atteinte) ratée.
+        var notes = new[] { new HitCircle(100, 100, 100, 20), new HitCircle(200, 100, 100, 20), new HitCircle(230, 900, 100, 20) };
+        var (engine, _) = Run(notes, _ => (100, 100), 320);
+        Assert.Equal(2, engine.Presses.Count);
+        Assert.Equal(1, engine.MissCount);
+
+        engine.ForceRelease();
+        Assert.Equal(2, engine.Rewind(150));
+        Assert.Equal(0, Assert.Single(engine.Presses).NoteIndex);
+        Assert.Equal(0, engine.MissCount);
+
+        for (double t = 150; t <= 210; t++) engine.Step(new CursorSample(t, 100, 100));
+        Assert.Equal(200, engine.Presses[^1].PressTimeMs, 0);
+        Assert.Equal(1, engine.Presses[^1].NoteIndex);
+    }
+
+    [Fact]
     public void Cursor_that_never_enters_is_a_miss()
     {
         var notes = new[] { new HitCircle(200, 100, 100, 20) };
