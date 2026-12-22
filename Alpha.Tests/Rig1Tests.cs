@@ -99,6 +99,72 @@ public class Rig1Tests
         Assert.Throws<InvalidDataException>(() => SettingsLoader.Parse("""{ "SpinStrength": 101 }"""));
     }
 
+    // ------------------------------------------------------------ fenêtre du 300 et retenue du curseur
+
+    /// <summary>Main qui traverse à vitesse constante ; les déplacements d'Alpha s'ajoutent à sa position.</summary>
+    private sealed class HandSource(Func<double, (double X, double Y)> hand, double from, double to) : ICursorSource, IMouseMover
+    {
+        private double _t = from - 1;
+        private int _x, _y;
+        public void Move(int dx, int dy) { _x += dx; _y += dy; }
+        public bool TryRead(out CursorSample sample)
+        {
+            var (x, y) = hand(++_t);
+            sample = new CursorSample(_t, x + _x, y + _y);
+            return _t <= to;
+        }
+    }
+
+    private static AlphaEngine PlayCrossing(double strength, double greatWindowMs)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            // Traverse à 2 px/ms : sort du cercle à t = 960, soit 40 ms avant la note.
+            var store = new SettingsStore(new AlphaSettings(Rig1Strength: strength), path);
+            var engine = new AlphaEngine(new[] { Note }, store.Current, greatWindowMs);
+            var hand = new HandSource(t => (540 + 2 * (t - 960), 300), 900, 1100);
+            return AlphaRunner.Run(engine, new Rig1CursorSource(hand, engine, store, hand), new RecordingClickSink());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Curseur_qui_sort_trop_tot_est_retenu_et_donne_un_300()
+    {
+        var press = Assert.Single(PlayCrossing(30, 32).Presses);
+        Assert.InRange(press.OffsetMs, -32, 0);
+        Assert.True(press.DistancePx <= Note.Radius);
+    }
+
+    [Fact]
+    public void Sans_RIG_1_le_curseur_n_est_pas_retenu_et_la_note_est_quand_meme_frappee()
+    {
+        var press = Assert.Single(PlayCrossing(0, 32).Presses);
+        Assert.InRange(press.OffsetMs, -50, -40);
+    }
+
+    [Theory]
+    [InlineData(5, 50)]
+    [InlineData(8, 32)]
+    [InlineData(10, 20)]
+    public void Fenetre_du_300_selon_l_OD(double od, double expected)
+    {
+        var map = BeatmapParser.Parse(["[Difficulty]", FormattableString.Invariant($"OverallDifficulty:{od}")]);
+        Assert.Equal(expected, map.GreatWindowMs, 6);
+    }
+
+    [Fact]
+    public void HR_et_EZ_changent_l_OD()
+    {
+        var map = BeatmapParser.Parse(["[Difficulty]", "OverallDifficulty:6"]);
+        Assert.Equal(8.4, new GameMods(HardRock: true).Apply(map).OverallDifficulty, 6);
+        Assert.Equal(3, new GameMods(Easy: true).Apply(map).OverallDifficulty, 6);
+    }
+
     // ------------------------------------------------------------ aide aux spinners
 
     // Spinner centré en (500, 300), de 1000 à 2000 ms ; rayon de cercle 40 -> orbite 50 px.

@@ -21,6 +21,12 @@ public sealed record Beatmap(double CircleSize, IReadOnlyList<OsuHitObject> HitO
     public string Title { get; init; } = "";
     public string Version { get; init; } = "";
 
+    /// <summary>OD : précision demandée. 5 par défaut, comme osu!.</summary>
+    public double OverallDifficulty { get; init; } = 5;
+
+    /// <summary>Écart maximal (ms, temps de la map) qui donne encore un 300, d'après l'OD.</summary>
+    public double GreatWindowMs => 80 - 6 * OverallDifficulty;
+
     /// <summary>Rayon d'un cercle en unités osu!, d'après CircleSize.</summary>
     public double RadiusOsuPx => 54.4 - 4.48 * CircleSize;
 
@@ -41,7 +47,7 @@ public static class BeatmapParser
 
     public static Beatmap Parse(IEnumerable<string> lines)
     {
-        double cs = 5, sliderMultiplier = 1.4;
+        double cs = 5, od = 5, sliderMultiplier = 1.4;
         string artist = "", title = "", version = "";
         var objects = new List<OsuHitObject>();
         var timing = new List<TimingPoint>();
@@ -74,6 +80,7 @@ public static class BeatmapParser
                         case "Title": title = value; break;
                         case "Version": version = value; break;
                         case "CircleSize": cs = ParseDouble(value); break;
+                        case "OverallDifficulty": od = ParseDouble(value); break;
                         case "SliderMultiplier": sliderMultiplier = ParseDouble(value); break;
                     }
                     break;
@@ -94,7 +101,7 @@ public static class BeatmapParser
 
         ResolveSliderEnds(objects, sliders, timing, sliderMultiplier);
         objects.Sort((a, b) => a.TimeMs.CompareTo(b.TimeMs));
-        return new Beatmap(cs, objects) { Artist = artist, Title = title, Version = version };
+        return new Beatmap(cs, objects) { Artist = artist, Title = title, Version = version, OverallDifficulty = od };
     }
 
     private static void ParseHitObject(string line, List<OsuHitObject> objects, List<RawSlider> sliders)

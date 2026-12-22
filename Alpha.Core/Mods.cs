@@ -48,9 +48,9 @@ public sealed record GameMods(bool HardRock = false, bool Easy = false, double R
 
     public Beatmap Apply(Beatmap map)
     {
-        double cs = map.CircleSize;
-        if (HardRock) cs = Math.Min(cs * 1.3, 10);
-        if (Easy) cs *= 0.5;
+        double cs = map.CircleSize, od = map.OverallDifficulty;
+        if (HardRock) { cs = Math.Min(cs * 1.3, 10); od = Math.Min(od * 1.4, 10); }
+        if (Easy) { cs *= 0.5; od *= 0.5; }
 
         var objects = map.HitObjects
             .Select(o => o with
@@ -60,7 +60,7 @@ public sealed record GameMods(bool HardRock = false, bool Easy = false, double R
                 EndTimeMs = o.EndTimeMs / Rate,
             })
             .ToList();
-        return map with { CircleSize = cs, HitObjects = objects };
+        return map with { CircleSize = cs, OverallDifficulty = od, HitObjects = objects };
     }
 
     public override string ToString()

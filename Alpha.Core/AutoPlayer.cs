@@ -144,7 +144,9 @@ public sealed class AutoPlayer
         var mapper = PlayfieldMapper.For(area, settings.PlayfieldShiftOsuPx);
         var notes = mapper.ToCircles(map);
         log.Mapping(area, measured is not null, mapper);
-        log.Line($"Objets : {notes.Count}, CS {map.CircleSize:0.##}, mods appliqués {mods}");
+        double greatWindow = map.GreatWindowMs / mods.Rate;
+        log.Line($"Objets : {notes.Count}, CS {map.CircleSize:0.##}, OD {map.OverallDifficulty:0.##} " +
+                 $"(300 jusqu'à ±{greatWindow:0.#} ms), mods appliqués {mods}");
 
         Info($"Partie : {snap.MapName}   mods : {mods}   ({notes.Count} objets)");
         if (unsupported.Count > 0)
@@ -155,7 +157,7 @@ public sealed class AutoPlayer
         }
         if (notes.Count == 0) return;
 
-        var engine = new AlphaEngine(notes, settings);
+        var engine = new AlphaEngine(notes, settings, greatWindow);
         var source = new TosuCursorSource(_tosu, _local, mods.Rate, settings.ClockOffsetMs, settings.OffsetStepMs, Switch, cancel);
         var tuner = new LatencyTuner();
         bool tuning = settings.AutoTune;
@@ -246,11 +248,13 @@ public sealed class AutoPlayer
             TosuStop.Stopped => "Alpha fermé pendant la partie.",
             _ => "Partie finie.",
         };
+        int early = lastErrors.Count(e => e / mods.Rate < -greatWindow), late = lastErrors.Count(e => e / mods.Rate > greatWindow);
         double? osuMean = lastErrors.Count > 0 ? lastErrors.Average() / mods.Rate : null;
 
         log.Line(outcome);
         log.Line($"Appuis : {engine.Presses.Count}, ratés : {engine.MissCount}, pauses/attentes : {pauses}, " +
                  $"clics bloqués : {guard?.Blocked ?? 0}");
+        log.Line($"Frappes hors fenêtre du 300 : {early} trop tôt, {late} trop tard ; curseur retenu sur {assisted.HeldNotes} objet(s)");
         log.Line($"Écarts osu! reçus : {lastErrors.Count} ; " +
                  (residuals.Count > 0 ? $"erreur d'horloge moyenne {residuals.Average():+0.0;-0.0;0} ms ; " : "") +
                  $"correction finale {source.AdjustMs:+0.0;-0.0;0} ms (départ {settings.ClockOffsetMs:+0.0;-0.0;0})");

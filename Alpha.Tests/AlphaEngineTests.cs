@@ -58,6 +58,28 @@ public class AlphaEngineTests
     }
 
     [Fact]
+    public void Fast_cursor_that_stops_inside_the_circle_waits_for_target()
+    {
+        // Arrive vite (2 px/ms) puis s'arrête au centre à t=160 : ce n'est pas une sortie, pas de clic en avance.
+        var notes = new[] { new HitCircle(200, 100, 100, 87) };
+        var (engine, _) = Run(notes, t => (Math.Min(100, 100 + 2 * (t - 160)), 100), 300);
+
+        var press = Assert.Single(engine.Presses);
+        Assert.Equal(0, press.OffsetMs, 0);
+    }
+
+    [Fact]
+    public void Cursor_crossing_the_circle_presses_just_before_leaving()
+    {
+        // Dedans de t=141.5 à t=228.5 pour une cible à 250 : frappe au bord, pas dès l'ouverture de la fenêtre (t=200).
+        var notes = new[] { new HitCircle(250, 100, 100, 87) };
+        var (engine, _) = Run(notes, t => (100 + 2 * (t - 185), 100), 300);
+
+        var press = Assert.Single(engine.Presses);
+        Assert.InRange(press.PressTimeMs, 223, 228.5);
+    }
+
+    [Fact]
     public void Cursor_that_never_enters_is_a_miss()
     {
         var notes = new[] { new HitCircle(200, 100, 100, 20) };

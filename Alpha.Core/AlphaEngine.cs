@@ -9,6 +9,15 @@ namespace Alpha.Core;
 /// </summary>
 public sealed class AlphaEngine
 {
+    /// <summary>
+    /// Une frappe en avance n'est faite que si le curseur sort du cercle dans ce délai (ou d'ici deux échantillons).
+    /// Plus long, un simple à-coup de la souris passerait pour une sortie et donnerait un 100 pour rien.
+    /// </summary>
+    public const double ExitLookaheadMs = 4;
+
+    /// <summary>Marge gardée à l'intérieur de la fenêtre du 300 (imprécision de l'horloge).</summary>
+    public const double GreatMarginMs = 4;
+
     private readonly IReadOnlyList<HitCircle> _notes;
     private readonly AlphaSettings _settings;
     private readonly bool[] _resolved;
@@ -19,16 +28,28 @@ public sealed class AlphaEngine
     private double? _releaseAt;
     private int _first;
 
-    public AlphaEngine(IReadOnlyList<HitCircle> notes, AlphaSettings? settings = null)
+    /// <param name="greatWindowMs">Fenêtre du 300 de la map, en ms réelles (infini si inconnue).</param>
+    public AlphaEngine(IReadOnlyList<HitCircle> notes, AlphaSettings? settings = null,
+        double greatWindowMs = double.PositiveInfinity)
     {
         _notes = notes;
         _settings = settings ?? new AlphaSettings();
+        SafeEarlyMs = Math.Clamp(greatWindowMs - GreatMarginMs, 0, _settings.MaxEarlyMs);
         _resolved = new bool[notes.Count];
         _closest = Enumerable.Repeat(double.PositiveInfinity, notes.Count).ToArray();
         for (int i = 1; i < notes.Count; i++)
             if (notes[i].TimeMs < notes[i - 1].TimeMs)
                 throw new ArgumentException("Les notes doivent être triées par temps.", nameof(notes));
     }
+
+    /// <summary>Avance maximale d'une frappe qui donne encore un 300 (ms réelles, bornée par MaxEarlyMs).</summary>
+    public double SafeEarlyMs { get; }
+
+    /// <summary>
+    /// Vrai quand le curseur est retenu dans l'objet visé (HoldPlanner) : une frappe trop en avance pour un 300
+    /// peut attendre. Faux : mieux vaut un 100 qu'un raté.
+    /// </summary>
+    public bool CursorHeld { get; set; }
 
     public IReadOnlyList<HitCircle> Notes => _notes;
     public IReadOnlyList<PressRecord> Presses => _presses;
@@ -144,10 +165,14 @@ public sealed class AlphaEngine
         // Arrivé à la cible ou en retard mais dans la note : frapper tout de suite.
         if (now >= target) return true;
 
-        // En avance dans la note : attendre la cible, sauf si le curseur va sortir avant.
+        // Trop tôt pour un 300, mais le curseur est retenu dans la note : attendre.
+        if (CursorHeld && now < target - SafeEarlyMs) return false;
+
+        // En avance dans la note : attendre la cible, sauf si le curseur est sur le point de sortir.
         var (vx, vy) = Velocity(cur);
         double exitIn = TimeToExit(cur, vx, vy, note);
-        return exitIn <= target - now;
+        double dt = _prev is CursorSample p ? now - p.TimeMs : 0;
+        return exitIn <= Math.Min(target - now, Math.Max(ExitLookaheadMs, 2 * dt));
     }
 
     private (double vx, double vy) Velocity(CursorSample cur)

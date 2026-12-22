@@ -48,6 +48,30 @@ public static class Rig1Planner
 }
 
 /// <summary>
+/// Retenue du curseur (avec RIG 1) : le curseur est déjà dans le cercle mais va en sortir juste avant que la
+/// fenêtre du 300 s'ouvre. Seul le dépassement est annulé, pendant ces quelques ms (MaxEarlyMs - SafeEarlyMs) ;
+/// ensuite le moteur frappe et la main repart librement.
+/// </summary>
+public static class HoldPlanner
+{
+    /// <summary>Le curseur est gardé dans cette fraction du rayon.</summary>
+    public const double InnerFactor = 0.7;
+
+    /// <summary>handX / handY : déplacement attendu de la main d'ici le prochain échantillon (px).</summary>
+    public static (double X, double Y) Plan(CursorSample cur, HitCircle note, double handX, double handY)
+    {
+        double px = cur.X + handX - note.X, py = cur.Y + handY - note.Y;
+        double d = Math.Sqrt(px * px + py * py), max = note.Radius * InnerFactor;
+        if (d <= max) return (0, 0);
+        double back = 1 - max / d;
+        double mx = -px * back, my = -py * back;
+        double m = Math.Sqrt(mx * mx + my * my);
+        if (m > Rig1Planner.MaxStepPx) { mx *= Rig1Planner.MaxStepPx / m; my *= Rig1Planner.MaxStepPx / m; }
+        return (mx, my);
+    }
+}
+
+/// <summary>
 /// Aide aux spinners : pendant un spinner, fait tourner le curseur autour de son centre, sur un cercle bien rond
 /// (rayon tiré vers OrbitRadius) et plus vite (jusqu'à MaxTurnsPerSec tours/s à 100 %), dans le sens où tourne déjà
 /// le joueur. Le mouvement s'ajoute à celui de la main.
@@ -132,6 +156,11 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
     Func<bool>? active = null) : ICursorSource
 {
     private CursorSample? _last;
+    private int _movedX, _movedY;    // déplacement envoyé à l'échantillon précédent (à retirer du geste de la main)
+    private double _heldNote = double.NaN; // objet dans lequel le curseur est retenu (son TimeMs)
+
+    /// <summary>Nombre d'objets sur lesquels le curseur a été retenu (pour le log).</summary>
+    public int HeldNotes { get; private set; }
     private double _carryX, _carryY; // fractions de pixel gardées d'un échantillon à l'autre
     private int _scan;               // premier objet pas encore dépassé (recherche du spinner en cours)
     private int _spinDir = 1;
@@ -153,6 +182,8 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
 
         var settings = store.Current;
         double dx = 0, dy = 0;
+        int sentX = 0, sentY = 0;
+        engine.CursorHeld = false;
         if (_last is CursorSample last && (active is null || active()))
         {
             double dt = sample.TimeMs - last.TimeMs;
@@ -164,7 +195,15 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
                 (dx, dy) = SpinPlanner.Plan(sample, spinner, dt, settings.SpinStrength / 100, _spinDir, ref _spinPhase);
             }
             else if (settings.Rig1Strength > 0 && engine.NextTarget is HitCircle note)
-                (dx, dy) = Rig1Planner.Plan(sample, note, dt, settings.Rig1Strength / 100, settings.MaxLateMs);
+            {
+                if (ShouldHold(sample, note, settings.MaxEarlyMs))
+                {
+                    engine.CursorHeld = true;
+                    (dx, dy) = HoldPlanner.Plan(sample, note, sample.X - last.X - _movedX, sample.Y - last.Y - _movedY);
+                    if ((dx != 0 || dy != 0) && _heldNote != note.TimeMs) { _heldNote = note.TimeMs; HeldNotes++; }
+                }
+                else (dx, dy) = Rig1Planner.Plan(sample, note, dt, settings.Rig1Strength / 100, settings.MaxLateMs);
+            }
         }
 
         if (dx == 0 && dy == 0)
@@ -180,11 +219,25 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
             if (ix != 0 || iy != 0)
             {
                 mover.Move(ix, iy);
+                (sentX, sentY) = (ix, iy);
                 _carryX -= ix;
                 _carryY -= iy;
             }
         }
         _last = sample;
+        (_movedX, _movedY) = (sentX, sentY);
         return true;
+    }
+
+    /// <summary>
+    /// Vrai entre l'ouverture de la fenêtre de frappe et celle du 300, si le curseur est dans l'objet
+    /// (ou vient d'en être retenu : un geste brusque peut l'en sortir le temps d'un échantillon).
+    /// </summary>
+    private bool ShouldHold(CursorSample cur, HitCircle note, double maxEarlyMs)
+    {
+        if (note.IsSpinner || cur.TimeMs < note.TimeMs - maxEarlyMs || cur.TimeMs >= note.TimeMs - engine.SafeEarlyMs)
+            return false;
+        double dx = cur.X - note.X, dy = cur.Y - note.Y;
+        return _heldNote == note.TimeMs || dx * dx + dy * dy <= note.Radius * note.Radius;
     }
 }

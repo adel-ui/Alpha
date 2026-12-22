@@ -104,6 +104,26 @@ internal static class NativeMethods
     [DllImport("winmm.dll")]
     public static extern uint timeEndPeriod(uint period);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESS_POWER_THROTTLING_STATE
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    public const int ProcessPowerThrottling = 4;
+    public const uint PROCESS_POWER_THROTTLING_CURRENT_VERSION = 1;
+    public const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
+    public const uint PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION = 0x4;
+
+    [DllImport("kernel32.dll")]
+    public static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool SetProcessInformation(IntPtr process, int infoClass,
+        ref PROCESS_POWER_THROTTLING_STATE info, int size);
+
     public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     public const uint TOKEN_QUERY = 0x0008;
     public const int TokenElevation = 20;
@@ -239,11 +259,29 @@ public sealed class KeyWatcher
     }
 }
 
-/// <summary>Passe la résolution de Sleep de ~15 ms à 1 ms, le temps de la partie.</summary>
+/// <summary>
+/// Passe la résolution de Sleep de ~15 ms à 1 ms, le temps de la partie.
+/// Windows 11 ignore cette demande quand la fenêtre d'Alpha est réduite ou cachée (par osu! en plein écran) :
+/// les clics partaient alors 0 à 15 ms en retard. On lui demande donc de ne pas brider le processus.
+/// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class HighResolutionTimer : IDisposable
 {
-    public HighResolutionTimer() => NativeMethods.timeBeginPeriod(1);
+    public HighResolutionTimer()
+    {
+        // StateMask à 0 : bridage coupé pour les options de ControlMask. Échec sans gravité (Windows plus ancien).
+        var state = new NativeMethods.PROCESS_POWER_THROTTLING_STATE
+        {
+            Version = NativeMethods.PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask = NativeMethods.PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+                          | NativeMethods.PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+            StateMask = 0,
+        };
+        NativeMethods.SetProcessInformation(NativeMethods.GetCurrentProcess(), NativeMethods.ProcessPowerThrottling,
+            ref state, Marshal.SizeOf<NativeMethods.PROCESS_POWER_THROTTLING_STATE>());
+        NativeMethods.timeBeginPeriod(1);
+    }
+
     public void Dispose() => NativeMethods.timeEndPeriod(1);
 }
 
