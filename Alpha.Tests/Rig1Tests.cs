@@ -220,6 +220,34 @@ public class Rig1Tests
         Assert.True(press.DistancePx <= Note.Radius);
     }
 
+    [Theory]
+    [InlineData(960)]  // la main sort 40 ms avant la note
+    [InlineData(1003)] // la main est au bord et sort juste après le clic (raté réel sur un double serré)
+    public void Le_curseur_reste_loin_du_bord_apres_le_clic(double exitAt)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var store = new SettingsStore(new AlphaSettings(Rig1Strength: 30), path);
+            var engine = new AlphaEngine(new[] { Note }, store.Current, 32);
+            var hand = new HandSource(t => (540 + 3 * (t - exitAt), 300), 900, 1100);
+            var source = new Rig1CursorSource(hand, engine, store, hand);
+            double worst = 0;
+            while (source.TryRead(out var s))
+            {
+                engine.Step(s);
+                if (engine.Presses.Count > 0 && s.TimeMs - engine.Presses[0].PressTimeMs <= HoldPlanner.SettleMs)
+                    worst = Math.Max(worst, Math.Abs(s.X - 500));
+            }
+            Assert.InRange(Assert.Single(engine.Presses).OffsetMs, -32, 32);
+            Assert.True(worst <= 40 * 0.9, $"curseur à {worst} px du centre pour un rayon de 40");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void Sans_RIG_1_le_curseur_n_est_pas_retenu_et_la_note_est_quand_meme_frappee()
     {

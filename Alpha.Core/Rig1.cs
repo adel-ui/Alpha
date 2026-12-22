@@ -49,12 +49,15 @@ public static class Rig1Planner
 }
 
 /// <summary>
-/// Retenue du curseur (avec RIG 1) : le curseur est déjà dans le cercle mais va en sortir juste avant que la
-/// fenêtre du 300 s'ouvre. Seul le dépassement est annulé, pendant ces quelques ms (MaxEarlyMs - SafeEarlyMs) ;
-/// ensuite le moteur frappe et la main repart librement.
+/// Retenue du curseur (avec RIG 1), pendant la frappe : le curseur est dans le cercle, il y reste, loin du bord,
+/// jusqu'à SettleMs après la frappe (osu! lit sa position un peu après Alpha). Seul le dépassement est annulé.
+/// Si la main cherche à partir, le moteur frappe dès que ça donne un 300 : elle est libre aussitôt après.
 /// </summary>
 public static class HoldPlanner
 {
+    /// <summary>Durée de la retenue après la frappe (ms).</summary>
+    public const double SettleMs = 12;
+
     /// <summary>Le curseur est gardé dans cette fraction du rayon.</summary>
     public const double InnerFactor = 0.7;
 
@@ -211,10 +214,11 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
         var settings = store.Current;
         double dx = 0, dy = 0;
         int sentX = 0, sentY = 0;
-        engine.CursorHeld = false;
+        engine.CursorHeld = engine.HandLeaving = false;
         if (_last is CursorSample last && (active is null || active()))
         {
             double dt = sample.TimeMs - last.TimeMs;
+            double handX = sample.X - last.X - _movedX, handY = sample.Y - last.Y - _movedY;
             if (ActiveSpinner(sample.TimeMs) is HitCircle spinner)
             {
                 if (_spinOf != spinner.TimeMs) { _spinOf = spinner.TimeMs; _spinPhase = null; } // nouveau spinner
@@ -222,19 +226,23 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
                 if (dir != _spinDir) { _spinDir = dir; _spinPhase = null; } // le joueur change de sens : on repart de lui
                 (dx, dy) = SpinPlanner.Plan(sample, spinner, dt, settings.SpinStrength / 100, _spinDir, ref _spinPhase);
             }
+            else if (settings.Rig1Strength > 0 && JustPressed(sample.TimeMs) is HitCircle pressed)
+                (dx, dy) = HoldPlanner.Plan(sample, pressed, handX, handY);
             else if (settings.Rig1Strength > 0 && engine.FollowedSlider(sample.TimeMs) is HitCircle slider)
             {
                 if (slider.Track is not null) // tracé illisible : la main reste seule
                     (dx, dy) = SliderPlanner.Plan(sample, slider.BallAt(sample.TimeMs + Math.Min(dt, Rig1Planner.MaxDtMs)),
-                        slider.Radius, sample.X - last.X - _movedX, sample.Y - last.Y - _movedY, settings.Rig1Strength / 100);
+                        slider.Radius, handX, handY, settings.Rig1Strength / 100);
                 if ((dx != 0 || dy != 0) && _aidedSlider != slider.TimeMs) { _aidedSlider = slider.TimeMs; AidedSliders++; }
             }
             else if (settings.Rig1Strength > 0 && engine.NextTarget is HitCircle note)
             {
-                if (ShouldHold(sample, note, settings.MaxEarlyMs))
+                if (ShouldHold(sample, note, settings))
                 {
                     engine.CursorHeld = true;
-                    (dx, dy) = HoldPlanner.Plan(sample, note, sample.X - last.X - _movedX, sample.Y - last.Y - _movedY);
+                    (dx, dy) = HoldPlanner.Plan(sample, note, handX, handY);
+                    engine.HandLeaving = (dx != 0 || dy != 0)
+                        && handX * (sample.X - note.X) + handY * (sample.Y - note.Y) > 0;
                     if ((dx != 0 || dy != 0) && _heldNote != note.TimeMs) { _heldNote = note.TimeMs; HeldNotes++; }
                 }
                 else (dx, dy) = Rig1Planner.Plan(sample, note, dt, settings.Rig1Strength / 100, settings.MaxLateMs);
@@ -264,13 +272,18 @@ public sealed class Rig1CursorSource(ICursorSource inner, AlphaEngine engine, Se
         return true;
     }
 
+    /// <summary>L'objet frappé il y a moins de SettleMs, ou null.</summary>
+    private HitCircle? JustPressed(double now) =>
+        engine.Presses.Count > 0 && engine.Presses[^1] is var p && now - p.PressTimeMs < HoldPlanner.SettleMs
+        && engine.Notes[p.NoteIndex] is { IsSpinner: false } n ? n : null;
+
     /// <summary>
-    /// Vrai entre l'ouverture de la fenêtre de frappe et celle du 300, si le curseur est dans l'objet
+    /// Vrai pendant la fenêtre de frappe, si le curseur est dans l'objet
     /// (ou vient d'en être retenu : un geste brusque peut l'en sortir le temps d'un échantillon).
     /// </summary>
-    private bool ShouldHold(CursorSample cur, HitCircle note, double maxEarlyMs)
+    private bool ShouldHold(CursorSample cur, HitCircle note, AlphaSettings settings)
     {
-        if (note.IsSpinner || cur.TimeMs < note.TimeMs - maxEarlyMs || cur.TimeMs >= note.TimeMs - engine.SafeEarlyMs)
+        if (note.IsSpinner || cur.TimeMs < note.TimeMs - settings.MaxEarlyMs || cur.TimeMs > note.TimeMs + settings.MaxLateMs)
             return false;
         double dx = cur.X - note.X, dy = cur.Y - note.Y;
         return _heldNote == note.TimeMs || dx * dx + dy * dy <= note.Radius * note.Radius;

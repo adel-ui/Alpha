@@ -49,10 +49,20 @@ public sealed class AlphaEngine
     public double SafeEarlyMs { get; }
 
     /// <summary>
-    /// Vrai quand le curseur est retenu dans l'objet visé (HoldPlanner) : une frappe trop en avance pour un 300
-    /// peut attendre. Faux : mieux vaut un 100 qu'un raté.
+    /// Vrai quand le curseur est retenu dans l'objet visé (HoldPlanner) : la frappe peut attendre le bon moment,
+    /// et que le curseur soit loin du bord. Faux : mieux vaut un 100 qu'un raté.
     /// </summary>
     public bool CursorHeld { get; set; }
+
+    /// <summary>Avec CursorHeld : la main cherche à quitter l'objet. Frapper dès que ça donne un 300, pour la libérer vite.</summary>
+    public bool HandLeaving { get; set; }
+
+    /// <summary>
+    /// osu! lit le curseur quelques ms après la frappe : trop près du bord, il peut le voir dehors (raté).
+    /// Curseur retenu : on attend qu'il soit sous cette fraction du rayon, au plus EdgeWaitMs après la cible.
+    /// </summary>
+    public const double SafeRadiusFactor = 0.85;
+    public const double EdgeWaitMs = 8;
 
     public IReadOnlyList<HitCircle> Notes => _notes;
     public IReadOnlyList<PressRecord> Presses => _presses;
@@ -174,11 +184,16 @@ public sealed class AlphaEngine
         if (now < target - _settings.MaxEarlyMs) return false;
         if (!IsInside(cur.X, cur.Y, note)) return false;
 
+        if (CursorHeld)
+        {
+            if (now < target - SafeEarlyMs) return false; // trop tôt pour un 300
+            if (HandLeaving) return true;
+            if (now < target) return false;
+            return Distance(cur, note) <= note.Radius * SafeRadiusFactor || now >= target + EdgeWaitMs;
+        }
+
         // Arrivé à la cible ou en retard mais dans la note : frapper tout de suite.
         if (now >= target) return true;
-
-        // Trop tôt pour un 300, mais le curseur est retenu dans la note : attendre.
-        if (CursorHeld && now < target - SafeEarlyMs) return false;
 
         // En avance dans la note : attendre la cible, sauf si le curseur est sur le point de sortir.
         var (vx, vy) = Velocity(cur);

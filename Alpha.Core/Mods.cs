@@ -48,20 +48,36 @@ public sealed record GameMods(bool HardRock = false, bool Easy = false, double R
 
     public Beatmap Apply(Beatmap map)
     {
-        double cs = map.CircleSize, od = map.OverallDifficulty;
-        if (HardRock) { cs = Math.Min(cs * 1.3, 10); od = Math.Min(od * 1.4, 10); }
-        if (Easy) { cs *= 0.5; od *= 0.5; }
+        double cs = map.CircleSize, od = map.OverallDifficulty, ar = map.ApproachRate;
+        if (HardRock) { cs = Math.Min(cs * 1.3, 10); od = Math.Min(od * 1.4, 10); ar = Math.Min(ar * 1.4, 10); }
+        if (Easy) { cs *= 0.5; od *= 0.5; ar *= 0.5; }
 
-        var objects = map.HitObjects
+        var placed = !HardRock ? map.HitObjects : map.HitObjects
             .Select(o => o with
             {
-                Y = HardRock ? PlayfieldMapper.OsuHeight - o.Y : o.Y,
-                TimeMs = o.TimeMs / Rate,
-                EndTimeMs = o.EndTimeMs / Rate,
-                Track = HardRock ? o.Track?.Map((x, y) => (x, PlayfieldMapper.OsuHeight - y)) : o.Track,
+                Y = PlayfieldMapper.OsuHeight - o.Y,
+                Track = o.Track?.Map((x, y) => (x, PlayfieldMapper.OsuHeight - y)),
             })
             .ToList();
-        return map with { CircleSize = cs, OverallDifficulty = od, HitObjects = objects };
+
+        // Piles : comme osu!, après HR et avant la vitesse. Un étage = un dixième de rayon vers le haut à gauche.
+        var heights = map.FormatVersion >= 6 ? Stacking.Heights(placed, ar, map.StackLeniency) : new int[placed.Count];
+        double step = -(map with { CircleSize = cs }).RadiusOsuPx / 10;
+        var objects = placed
+            .Select((o, i) =>
+            {
+                double shift = heights[i] * step;
+                return o with
+                {
+                    X = o.X + shift,
+                    Y = o.Y + shift,
+                    Track = shift == 0 ? o.Track : o.Track?.Map((x, y) => (x + shift, y + shift)),
+                    TimeMs = o.TimeMs / Rate,
+                    EndTimeMs = o.EndTimeMs / Rate,
+                };
+            })
+            .ToList();
+        return map with { CircleSize = cs, OverallDifficulty = od, ApproachRate = ar, HitObjects = objects };
     }
 
     public override string ToString()

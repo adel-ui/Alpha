@@ -25,6 +25,13 @@ public sealed record Beatmap(double CircleSize, IReadOnlyList<OsuHitObject> HitO
     /// <summary>OD : précision demandée. 5 par défaut, comme osu!.</summary>
     public double OverallDifficulty { get; init; } = 5;
 
+    /// <summary>AR : vitesse d'apparition (sert au calcul des piles). Absent des vieilles maps : égal à l'OD.</summary>
+    public double ApproachRate { get; init; } = 5;
+    public double StackLeniency { get; init; } = 0.7;
+
+    /// <summary>Version du format .osu. Avant la 6, osu! empile autrement : pas de décalage appliqué.</summary>
+    public int FormatVersion { get; init; } = 14;
+
     /// <summary>Écart maximal (ms, temps de la map) qui donne encore un 300, d'après l'OD.</summary>
     public double GreatWindowMs => 80 - 6 * OverallDifficulty;
 
@@ -48,7 +55,9 @@ public static class BeatmapParser
 
     public static Beatmap Parse(IEnumerable<string> lines)
     {
-        double cs = 5, od = 5, sliderMultiplier = 1.4;
+        double cs = 5, od = 5, sliderMultiplier = 1.4, stackLeniency = 0.7;
+        double? ar = null;
+        int format = 14;
         string artist = "", title = "", version = "";
         var objects = new List<OsuHitObject>();
         var timing = new List<TimingPoint>();
@@ -57,8 +66,13 @@ public static class BeatmapParser
 
         foreach (var raw in lines)
         {
-            var line = raw.Trim();
+            var line = raw.Trim().TrimStart('\uFEFF');
             if (line.Length == 0 || line.StartsWith("//")) continue;
+            if (line.StartsWith("osu file format v") && int.TryParse(line["osu file format v".Length..], out var v))
+            {
+                format = v;
+                continue;
+            }
 
             if (line.StartsWith('[') && line.EndsWith(']'))
             {
@@ -68,6 +82,7 @@ public static class BeatmapParser
 
             switch (section)
             {
+                case "[General]":
                 case "[Metadata]":
                 case "[Difficulty]":
                 {
@@ -81,6 +96,8 @@ public static class BeatmapParser
                         case "Title": title = value; break;
                         case "Version": version = value; break;
                         case "CircleSize": cs = ParseDouble(value); break;
+                        case "ApproachRate": ar = ParseDouble(value); break;
+                        case "StackLeniency": stackLeniency = ParseDouble(value); break;
                         case "OverallDifficulty": od = ParseDouble(value); break;
                         case "SliderMultiplier": sliderMultiplier = ParseDouble(value); break;
                     }
@@ -102,7 +119,11 @@ public static class BeatmapParser
 
         ResolveSliderEnds(objects, sliders, timing, sliderMultiplier);
         objects.Sort((a, b) => a.TimeMs.CompareTo(b.TimeMs));
-        return new Beatmap(cs, objects) { Artist = artist, Title = title, Version = version, OverallDifficulty = od };
+        return new Beatmap(cs, objects)
+        {
+            Artist = artist, Title = title, Version = version, OverallDifficulty = od,
+            ApproachRate = ar ?? od, StackLeniency = stackLeniency, FormatVersion = format,
+        };
     }
 
     private static void ParseHitObject(string line, List<OsuHitObject> objects, List<RawSlider> sliders)
